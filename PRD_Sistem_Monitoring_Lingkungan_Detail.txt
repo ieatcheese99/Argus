@@ -1,0 +1,2553 @@
+================================================================================
+          PRODUCT REQUIREMENT DOCUMENT (PRD) — VERSI LENGKAP & DETAIL
+             SISTEM MONITORING LINGKUNGAN DAERAH PEMUKIMAN
+                         (SiMonLing / Argus)
+================================================================================
+
+Versi Dokumen  : 2.0 (Detail)
+Tanggal        : 28 Juli 2026
+Status         : Draft — Menunggu Review
+Revisi dari    : PRD v1.0 (27 Juli 2026)
+
+================================================================================
+                           DAFTAR ISI
+================================================================================
+
+BAB I     GAMBARAN UMUM PROYEK
+BAB II    KEBUTUHAN FUNGSIONAL & NON-FUNGSIONAL
+BAB III   ARSITEKTUR SISTEM & TECH STACK
+BAB IV    DESAIN DATABASE (DETAIL)
+BAB V     DESAIN UI/UX (DETAIL)
+BAB VI    KEBUTUHAN HARDWARE (ESP32 + SENSOR ULTRASONIK)
+BAB VII   NOTIFIKASI & KEAMANAN
+BAB VIII  RENCANA IMPLEMENTASI (MILESTONE)
+BAB IX    RISIKO & MITIGASI
+BAB X     METRIK KEBERHASILAN
+LAMPIRAN
+
+================================================================================
+              BAB I — GAMBARAN UMUM PROYEK
+================================================================================
+
+1.1 PERNYATAAN MASALAH (PROBLEM STATEMENT)
+--------------------------------------------------------------------------------
+
+Dalam lingkungan pemukiman terdapat prasarana yang perlu dirawat. Namun,
+karena tidak adanya perantara untuk menyalurkan informasi secara real-time
+ke seluruh warga, lingkungan berpotensi menjadi tidak terawat jika tidak
+ada sistem yang menjembatani informasi tersebut.
+
+Masalah spesifik yang teridentifikasi:
+
+  a) Informasi kondisi lingkungan (banjir, keamanan) tidak tersebar merata
+     dan cepat ke seluruh warga.
+  b) Tidak ada sistem peringatan dini yang terstruktur untuk potensi banjir
+     akibat kenaikan permukaan sungai.
+  c) Pemantauan keamanan melalui CCTV hanya dapat dilakukan secara lokal
+     (di DVR/NVR), tidak accessible secara remote oleh warga/pengurus.
+  d) Koordinasi kegiatan warga (kerja bakti) masih manual, mengandalkan
+     pengumuman di grup WhatsApp yang sering tertimbun pesan lain.
+  e) Tidak ada peta digital terpusat yang menunjukkan lokasi infrastruktur
+     lingkungan (pos ronda, titik CCTV, sensor, fasilitas umum).
+
+Oleh karena itu, penulis mengusulkan sebuah aplikasi (selanjutnya disebut
+"SiMonLing" — Sistem Monitoring Lingkungan, atau juga dapat disebut "Argus")
+dengan fitur utama:
+
+  1. Pengintegrasian CCTV daerah pemukiman
+  2. Monitor ketinggian sungai
+  3. Pembuatan jadwal kerja bakti
+  4. Tampilan map untuk daerah pemukiman
+
+
+1.2 PERMINTAAN SISTEM (SYSTEM REQUEST)
+--------------------------------------------------------------------------------
+
++-------------------+----------------------------------------------------------+
+| Elemen            | Deskripsi                                                |
++-------------------+----------------------------------------------------------+
+| Project Sponsor   | Pengurus Lingkungan / Warga setempat                     |
++-------------------+----------------------------------------------------------+
+| Business Need     | Menyalurkan informasi real-time terkait kondisi          |
+|                   | lingkungan kepada seluruh warga secara cepat dan akurat, |
+|                   | serta memastikan prasarana lingkungan terawat melalui    |
+|                   | pemantauan berbasis teknologi                            |
++-------------------+----------------------------------------------------------+
+| Business          | 1) Integrasi CCTV area pemukiman                         |
+| Requirements      | 2) Monitoring ketinggian sungai real-time                |
+|                   | 3) Pengelolaan jadwal kerja bakti                        |
+|                   | 4) Peta digital daerah pemukiman                         |
++-------------------+----------------------------------------------------------+
+| Business Value    | Efisiensi komunikasi pengurus-warga, kesiapsiagaan       |
+|                   | darurat lebih baik, transparansi jadwal kegiatan,        |
+|                   | partisipasi warga meningkat                              |
++-------------------+----------------------------------------------------------+
+| Special Issue /   | Keterbatasan integrasi hardware, biaya perawatan         |
+| Constraint        | infrastruktur IoT, privasi & keamanan data CCTV,        |
+|                   | stabilitas koneksi internet                              |
++-------------------+----------------------------------------------------------+
+
+
+1.3 TUJUAN PROYEK (PROJECT OBJECTIVES)
+--------------------------------------------------------------------------------
+
+  1. Membangun platform berbasis web (dan opsional mobile-friendly/PWA)
+     yang menyediakan informasi lingkungan secara real-time kepada warga.
+
+  2. Mengintegrasikan perangkat IoT (ESP32 + sensor ultrasonik) untuk
+     memantau ketinggian air sungai sebagai sistem peringatan dini banjir.
+
+  3. Menyediakan akses live streaming CCTV yang aman dan terbatas hanya
+     untuk warga/pengurus terverifikasi.
+
+  4. Mempermudah pengelolaan dan publikasi jadwal kerja bakti warga.
+
+  5. Menyediakan visualisasi peta digital lingkungan (titik CCTV, titik
+     sensor sungai, fasilitas umum).
+
+  6. Menggunakan teknologi/API gratis atau open-source agar biaya
+     operasional minimal, sesuai kapasitas anggaran RT/RW.
+
+
+1.4 RUANG LINGKUP (SCOPE)
+--------------------------------------------------------------------------------
+
+IN-SCOPE:
+  - Modul autentikasi & manajemen pengguna (warga, pengurus/admin)
+  - Modul live CCTV viewer (streaming)
+  - Modul monitoring ketinggian sungai (dashboard + notifikasi siaga)
+  - Modul jadwal kerja bakti (CRUD + notifikasi)
+  - Modul peta digital interaktif
+  - Dashboard admin untuk pengurus lingkungan
+  - Notifikasi (in-app, dan opsional push/WhatsApp/Telegram gratis)
+  - Modul pengumuman warga (berita/info lingkungan)
+  - Modul laporan warga (aduan/saran)
+  - Log aktivitas & audit trail
+
+OUT-OF-SCOPE (Fase Awal):
+  - Analitik video berbasis AI (deteksi wajah/orang)
+  - Integrasi pembayaran iuran warga
+  - Aplikasi native iOS/Android (fase awal cukup web responsif/PWA)
+  - Sistem absensi otomatis kerja bakti (via foto/geo-fence)
+  - Integrasi dengan sistem pemerintah daerah
+
+
+1.5 STAKEHOLDER
+--------------------------------------------------------------------------------
+
++----------------------------+------------------------------------------------+
+| Peran                      | Kepentingan                                    |
++----------------------------+------------------------------------------------+
+| Warga                      | Melihat CCTV area publik, jadwal kerja bakti,  |
+|                            | status siaga sungai, peta lingkungan, laporan   |
++----------------------------+------------------------------------------------+
+| Pengurus RT/RW (Admin)     | Mengelola user, jadwal kerja bakti, memantau    |
+|                            | seluruh sensor & CCTV, mengatur ambang batas    |
+|                            | siaga, mengelola pengumuman                     |
++----------------------------+------------------------------------------------+
+| Petugas Ronda / Keamanan   | Memantau CCTV secara real-time, menerima        |
+|                            | notifikasi siaga                                |
++----------------------------+------------------------------------------------+
+| Teknisi IoT                | Memasang & memelihara ESP32 dan sensor          |
+|                            | ultrasonik                                      |
++----------------------------+------------------------------------------------+
+| Super Admin (Teknis)       | Konfigurasi server, maintenance teknis,         |
+|                            | monitoring uptime sistem                        |
++----------------------------+------------------------------------------------+
+
+
+1.6 PERSONA PENGGUNA
+--------------------------------------------------------------------------------
+
+PERSONA 1: Pak Hadi (Ketua RT)
+  - Usia: 52 tahun
+  - Kemampuan Teknologi: Menengah (bisa WhatsApp, browsing dasar)
+  - Kebutuhan: Mengelola jadwal kerja bakti dengan mudah, memantau status
+    sungai, mengirim pengumuman ke warga
+  - Pain Point: Sering kerepotan menyebar info ke 200+ KK, harus WA satu
+    per satu atau melalui grup yang sering terabaikan
+
+PERSONA 2: Dina (Warga Muda)
+  - Usia: 28 tahun
+  - Kemampuan Teknologi: Tinggi (familiar smartphone & aplikasi modern)
+  - Kebutuhan: Cek kondisi lingkungan dari kantor, tahu jadwal kerja bakti,
+    lihat CCTV area parkir depan rumah
+  - Pain Point: Sering tidak tahu ada acara RT karena tidak baca grup WA
+
+PERSONA 3: Bang Joko (Petugas Ronda)
+  - Usia: 45 tahun
+  - Kemampuan Teknologi: Rendah-Menengah
+  - Kebutuhan: Memantau CCTV dari HP saat ronda, dapat notifikasi darurat
+  - Pain Point: Harus keliling fisik ke semua titik, tidak bisa pantau
+    dari satu tempat
+
+
+================================================================================
+         BAB II — KEBUTUHAN FUNGSIONAL & NON-FUNGSIONAL
+================================================================================
+
+2.1 KEBUTUHAN FUNGSIONAL (FUNCTIONAL REQUIREMENTS)
+--------------------------------------------------------------------------------
+
+FR-1  MANAJEMEN PENGGUNA & AUTENTIKASI
+.......................................
+
+  FR-1.1  Registrasi Warga
+          - Warga mengisi form: Nama, Email, No. HP, Alamat (RT/RW),
+            No. KK (opsional), Password
+          - Status awal: PENDING (menunggu verifikasi admin)
+          - Admin menerima notifikasi ada pendaftar baru
+
+  FR-1.2  Verifikasi oleh Admin
+          - Admin melihat daftar pendaftar pending
+          - Admin dapat APPROVE atau REJECT dengan catatan alasan
+          - Warga menerima notifikasi hasil verifikasi via email/Telegram
+
+  FR-1.3  Login Multi-Role
+          - Role: Super Admin, Admin (Pengurus RT/RW), Warga
+          - Session management dengan timeout (auto-logout setelah idle)
+          - Remember me token (opsional)
+
+  FR-1.4  Reset Password
+          - Reset via email (link token, expire 60 menit)
+          - Admin dapat manual reset password warga jika dibutuhkan
+
+  FR-1.5  Profil Pengguna
+          - User dapat edit: nama, email, no. HP, foto profil
+          - Admin dapat edit role dan status user lain
+
+  FR-1.6  Manajemen User (Admin)
+          - Daftar semua user dengan filter (role, status, RT/RW)
+          - Soft-delete user (non-aktifkan, bukan hapus permanen)
+          - Export data warga (CSV)
+
+
+FR-2  INTEGRASI CCTV
+.....................
+
+  FR-2.1  Manajemen Perangkat CCTV (Admin)
+          - Admin menambah CCTV: Nama, RTSP URL, Lokasi (lat/lng),
+            Deskripsi area, Status aktif/non-aktif
+          - Admin dapat edit dan hapus perangkat CCTV
+          - Sistem melakukan health-check berkala (ping stream URL)
+
+  FR-2.2  Live Stream Viewer
+          - Tampilan grid (2x2, 3x3) untuk multi-CCTV
+          - Tampilan fullscreen untuk single CCTV
+          - Kualitas stream: Auto / Low / Medium / High
+          - Lazy-loading: stream hanya dimuat saat tab/halaman aktif
+
+  FR-2.3  Akses Kontrol
+          - Hanya user dengan status APPROVED yang dapat mengakses stream
+          - Log akses CCTV (user_id, cctv_id, timestamp, durasi)
+
+  FR-2.4  Status Monitoring
+          - Indikator online/offline per CCTV
+          - Notifikasi ke admin jika CCTV offline > 5 menit
+          - Dashboard status semua CCTV (uptime percentage)
+
+
+FR-3  MONITORING KETINGGIAN SUNGAI
+...................................
+
+  FR-3.1  Penerimaan Data Sensor
+          - Endpoint API menerima data dari ESP32
+          - Payload: device_id, ketinggian_cm, battery_level (opsional),
+            timestamp
+          - Validasi: device_id terdaftar, ketinggian dalam range wajar
+            (0-500 cm), timestamp tidak dari masa depan
+          - Rate limit: max 1 data per detik per device
+
+  FR-3.2  Penyimpanan Time-Series
+          - Data disimpan di tabel river_readings
+          - Partisi per bulan (opsional) untuk performa query historis
+          - Retensi data: 12 bulan (data lama di-archive/hapus otomatis)
+
+  FR-3.3  Dashboard Real-Time
+          - Grafik garis (line chart) ketinggian air:
+            * Real-time (30 menit terakhir, update tiap data masuk)
+            * Harian (24 jam)
+            * Mingguan (7 hari)
+            * Bulanan (30 hari)
+          - Gauge / indikator visual status saat ini
+          - Angka ketinggian terkini (cm) dengan timestamp terakhir
+          - Warna indikator sesuai status:
+            * Hijau  = Normal
+            * Kuning = Siaga
+            * Oranye = Awas
+            * Merah  = Bahaya
+
+  FR-3.4  Konfigurasi Ambang Batas (Admin)
+          - Per sensor, admin mengatur:
+            * Threshold Siaga (cm)
+            * Threshold Awas (cm)
+            * Threshold Bahaya (cm)
+            * Tinggi pemasangan sensor (cm)
+          - Perubahan threshold di-log untuk audit
+
+  FR-3.5  Sistem Peringatan Otomatis
+          - Trigger: status naik ke Siaga/Awas/Bahaya
+          - Channel: In-app notification, Web Push, Telegram Bot
+          - Debounce: Tidak kirim notifikasi berulang untuk status sama
+            dalam 15 menit (configurable)
+          - Notifikasi "All Clear" saat status kembali Normal
+
+  FR-3.6  Statistik & Laporan
+          - Rata-rata ketinggian harian/mingguan/bulanan
+          - Jumlah kejadian siaga/awas/bahaya per periode
+          - Export data ke CSV
+
+
+FR-4  JADWAL KERJA BAKTI
+.........................
+
+  FR-4.1  CRUD Jadwal (Admin/Pengurus)
+          - Field: Judul, Deskripsi, Tanggal & Waktu mulai, Durasi
+            estimasi, Lokasi (teks + koordinat opsional), Penanggung
+            jawab, Jenis kegiatan (pembersihan, perbaikan, tanam pohon,
+            lainnya), Status (draft/published/cancelled/completed)
+          - Upload foto/dokumen pendukung (max 3 file, max 2MB each)
+
+  FR-4.2  Kalender Kegiatan
+          - Tampilan kalender bulanan dengan dots indicator per hari
+          - Tampilan list untuk daftar upcoming events
+          - Filter berdasarkan jenis kegiatan
+          - Detail kegiatan saat diklik
+
+  FR-4.3  RSVP / Konfirmasi Kehadiran
+          - Warga dapat pilih: Hadir / Tidak Hadir / Belum Pasti
+          - Admin dapat melihat daftar peserta per kegiatan
+          - Counter: X orang hadir, Y tidak hadir, Z belum pasti
+
+  FR-4.4  Notifikasi & Pengingat
+          - Notifikasi saat jadwal baru dipublish
+          - Pengingat otomatis: H-3, H-1, dan H-0 (pagi hari)
+          - Pengingat hanya dikirim ke yang belum RSVP (H-3)
+            atau yang sudah RSVP "Hadir" (H-1, H-0)
+
+  FR-4.5  Dokumentasi Pasca-Kegiatan (Opsional)
+          - Admin dapat menambah foto dan catatan setelah kegiatan selesai
+          - Warga dapat melihat galeri dokumentasi
+
+
+FR-5  PETA DIGITAL
+...................
+
+  FR-5.1  Peta Interaktif
+          - Peta menggunakan Leaflet.js + OpenStreetMap tiles
+          - Zoom: level RT/RW hingga level jalan
+          - Marker berbeda ikon/warna untuk setiap jenis:
+            * Kamera CCTV (ikon kamera, biru)
+            * Sensor sungai (ikon gelombang, biru muda)
+            * Pos ronda (ikon perisai, hijau)
+            * Masjid/mushala (ikon masjid, hijau tua)
+            * Fasilitas umum lain (ikon marker, abu-abu)
+
+  FR-5.2  Interaksi Marker
+          - Klik marker CCTV -> popup dengan preview live stream (thumbnail)
+            + tombol "Lihat Full Screen"
+          - Klik marker sensor -> popup dengan status terkini, grafik mini
+            (sparkline 24 jam terakhir), + tombol "Lihat Detail"
+          - Klik marker fasilitas -> popup dengan nama, deskripsi, foto
+
+  FR-5.3  Manajemen Marker (Admin)
+          - Admin menambah/edit/hapus marker
+          - Drag-and-drop marker di peta untuk atur posisi
+          - Form: Nama, Jenis, Koordinat, Deskripsi, Foto (opsional)
+
+  FR-5.4  Layer Control
+          - Toggle tampil/sembunyikan per jenis marker
+          - Toggle street view / satellite (jika tiles tersedia)
+
+
+FR-6  DASHBOARD ADMIN
+......................
+
+  FR-6.1  Ringkasan (Overview)
+          - Card: Total warga terdaftar (approved), Pending verifikasi
+          - Card: CCTV online/offline (jumlah + persentase)
+          - Card: Status sensor sungai saat ini
+          - Card: Jadwal kerja bakti mendatang
+          - Card: Laporan warga belum ditanggapi
+          - Mini chart: Trend ketinggian sungai 7 hari terakhir
+
+  FR-6.2  Manajemen Ambang Batas
+          - Per sensor: set threshold Siaga/Awas/Bahaya
+          - Test notifikasi (simulasi alert)
+
+  FR-6.3  Manajemen CCTV
+          - Tabel daftar CCTV dengan status real-time
+          - Tombol test stream per CCTV
+
+  FR-6.4  Log Aktivitas (Audit Trail)
+          - Log semua aksi admin: tambah/edit/hapus data
+          - Log login/logout semua user
+          - Log akses CCTV
+          - Filter: tanggal, user, jenis aksi
+
+
+FR-7  PENGUMUMAN (ANNOUNCEMENT)
+...............................
+
+  FR-7.1  CRUD Pengumuman (Admin)
+          - Field: Judul, Isi (rich text), Kategori (info, darurat,
+            kegiatan, lainnya), Prioritas (normal/penting/darurat),
+            Lampiran (opsional)
+          - Pengumuman darurat ditampilkan sebagai banner merah di top page
+
+  FR-7.2  Timeline Pengumuman (Warga)
+          - List pengumuman terbaru, diurutkan waktu
+          - Filter per kategori
+          - Badge "NEW" untuk yang belum dibaca
+
+  FR-7.3  Notifikasi Pengumuman
+          - Pengumuman baru -> notifikasi in-app ke semua warga
+          - Pengumuman darurat -> Web Push + Telegram
+
+
+FR-8  LAPORAN WARGA
+....................
+
+  FR-8.1  Buat Laporan
+          - Warga mengisi: Judul, Deskripsi, Kategori (kerusakan,
+            kebersihan, keamanan, lainnya), Lokasi (pilih di peta atau
+            teks), Upload foto (max 3, max 2MB each)
+          - Status awal: SUBMITTED
+
+  FR-8.2  Tindak Lanjut (Admin)
+          - Admin mengubah status: SUBMITTED -> IN_PROGRESS -> RESOLVED
+          - Admin menambah catatan/komentar tindak lanjut
+          - Warga mendapat notifikasi saat status berubah
+
+  FR-8.3  Riwayat Laporan
+          - Warga melihat daftar laporannya sendiri + status
+          - Admin melihat semua laporan + filter (status, kategori, tanggal)
+
+
+2.2 KEBUTUHAN NON-FUNGSIONAL (NON-FUNCTIONAL REQUIREMENTS)
+--------------------------------------------------------------------------------
+
++-----------------+------------------------------------------------------------+
+| Kategori        | Kebutuhan                                                  |
++-----------------+------------------------------------------------------------+
+| Performance     | - Data sensor sungai tampil di dashboard dalam <= 5 detik  |
+|                 |   dari waktu pengiriman                                    |
+|                 | - Halaman web load < 3 detik (first contentful paint)      |
+|                 | - API response time < 500ms untuk operasi CRUD standar     |
+|                 | - Stream CCTV mulai tampil < 10 detik setelah klik         |
++-----------------+------------------------------------------------------------+
+| Availability    | - Target uptime layanan web 99%                            |
+|                 | - Graceful degradation: jika sensor offline, dashboard     |
+|                 |   tetap menampilkan data terakhir + timestamp              |
++-----------------+------------------------------------------------------------+
+| Security        | - Password ter-hash (bcrypt, min cost 12)                  |
+|                 | - Akses CCTV dibatasi role                                 |
+|                 | - Koneksi HTTPS (SSL/TLS)                                  |
+|                 | - Rate-limiting API (60 req/menit per user)                |
+|                 | - CSRF protection pada semua form                          |
+|                 | - XSS prevention (escape output)                           |
+|                 | - SQL injection prevention (Eloquent ORM / prepared stmt)  |
+|                 | - API authentication via Sanctum token                     |
++-----------------+------------------------------------------------------------+
+| Scalability     | - Arsitektur mendukung penambahan sensor/CCTV baru tanpa   |
+|                 |   perubahan besar pada kode                                |
+|                 | - Database index pada kolom yang sering di-query           |
+|                 | - Horizontal scalability via queue worker                   |
++-----------------+------------------------------------------------------------+
+| Usability       | - Antarmuka responsif (mobile-friendly), bahasa Indonesia  |
+|                 | - Navigasi utama max 2 level kedalaman                     |
+|                 | - Aksesibilitas: contrast ratio min 4.5:1, font min 14px  |
+|                 | - Feedback visual untuk setiap aksi user (loading, sukses, |
+|                 |   error)                                                   |
++-----------------+------------------------------------------------------------+
+| Maintainability | - Mengikuti struktur standar Laravel 13 (MVC, service      |
+|                 |   layer, queue)                                            |
+|                 | - Dokumentasi kode (PHPDoc)                                |
+|                 | - Unit test coverage min 60% untuk business logic          |
+|                 | - Git version control dengan branching strategy            |
++-----------------+------------------------------------------------------------+
+| Cost            | - Menggunakan software/API gratis atau open-source sebisa  |
+|                 |   mungkin                                                  |
+|                 | - Estimasi biaya server: Rp 0 - Rp 200.000/bulan          |
++-----------------+------------------------------------------------------------+
+| Compatibility   | - Browser: Chrome 90+, Firefox 88+, Safari 14+, Edge 90+  |
+|                 | - Mobile: responsive pada layar 360px ke atas              |
+|                 | - PWA: installable di Android (Chrome), iOS (Safari)       |
++-----------------+------------------------------------------------------------+
+
+
+================================================================================
+          BAB III — ARSITEKTUR SISTEM & TECH STACK
+================================================================================
+
+3.1 TECH STACK UTAMA
+--------------------------------------------------------------------------------
+
++-------------------------+----------------------------+------------------------+
+| Layer                   | Teknologi                  | Keterangan             |
++-------------------------+----------------------------+------------------------+
+| Backend Framework       | Laravel 13                 | REST API + web         |
+|                         |                            | dashboard              |
++-------------------------+----------------------------+------------------------+
+| Realtime / WebSocket    | Laravel Reverb             | WebSocket server       |
+|                         |                            | bawaan Laravel, gratis |
++-------------------------+----------------------------+------------------------+
+| Database                | MySQL 8 / MariaDB 10.6+   | Gratis, open-source    |
++-------------------------+----------------------------+------------------------+
+| Time-series data sungai | Tabel MySQL biasa          | Awal cukup MySQL       |
+|                         | (partisi per bulan)        |                        |
++-------------------------+----------------------------+------------------------+
+| Queue / Job             | Laravel Queue              | database / redis       |
+|                         |                            | driver                 |
++-------------------------+----------------------------+------------------------+
+| Frontend Dashboard      | Blade + Livewire 3         | Untuk komponen         |
+|                         | + Alpine.js                | interaktif             |
++-------------------------+----------------------------+------------------------+
+| CSS Framework           | Tailwind CSS 4             | Utility-first styling  |
++-------------------------+----------------------------+------------------------+
+| Peta Digital            | Leaflet.js + OSM tiles     | 100% gratis            |
++-------------------------+----------------------------+------------------------+
+| Live Streaming CCTV     | MediaMTX + hls.js          | Open-source            |
++-------------------------+----------------------------+------------------------+
+| Grafik / Chart          | Chart.js 4                 | Gratis                 |
++-------------------------+----------------------------+------------------------+
+| Notifikasi Browser      | Web Push API (VAPID)       | Gratis, tanpa kuota    |
++-------------------------+----------------------------+------------------------+
+| Notifikasi Chat         | Telegram Bot API           | Gratis                 |
++-------------------------+----------------------------+------------------------+
+| Protokol IoT            | HTTP REST / MQTT           | Mosquitto (gratis)     |
+|                         | (Mosquitto broker)         |                        |
++-------------------------+----------------------------+------------------------+
+| File Storage            | Laravel Storage (local)    | Untuk upload foto      |
++-------------------------+----------------------------+------------------------+
+| Authentication          | Laravel Sanctum            | Token-based API auth   |
++-------------------------+----------------------------+------------------------+
+| Icon Set                | Heroicons / Lucide Icons   | Gratis, SVG            |
++-------------------------+----------------------------+------------------------+
+
+
+3.2 ARSITEKTUR SISTEM (HIGH-LEVEL)
+--------------------------------------------------------------------------------
+
+  +----------------------------+
+  | ESP32 + Sensor Ultrasonik  |
+  +----------------------------+
+              |
+              | WiFi, HTTP POST / MQTT
+              v
+  +----------------------------+     +-------------------+
+  | Laravel API / MQTT Broker  |---->| MySQL Database    |
+  +----------------------------+     +-------------------+
+              |                              |
+              v                              v
+  +----------------------------+     +-------------------+
+  | Laravel Reverb (WebSocket) |<----| Laravel Backend   |
+  +----------------------------+     | (Business Logic,  |
+              |                      | Queue, Scheduler) |
+              v                      +-------------------+
+  +----------------------------+             |
+  | Dashboard Web              |             v
+  | (Warga / Admin)            |     +-------------------+
+  +----------------------------+     | Telegram Bot /    |
+                                     | Web Push / Email  |
+                                     +-------------------+
+
+  +----------------------------+     +-------------------+
+  | Kamera CCTV (RTSP)         |---->| MediaMTX Server   |
+  +----------------------------+     | (RTSP -> HLS)     |
+                                     +-------------------+
+                                             |
+                                             v
+                                     +-------------------+
+                                     | hls.js (Browser)  |
+                                     +-------------------+
+
+  +----------------------------+     +-------------------+
+  | Leaflet.js + OSM           |<----| Laravel API       |
+  | (Peta Interaktif)          |     | (Marker Data)     |
+  +----------------------------+     +-------------------+
+
+
+3.3 ALUR DATA SENSOR SUNGAI (DETAIL)
+--------------------------------------------------------------------------------
+
+  1. Sensor ultrasonik JSN-SR04T (waterproof) dipasang di atas permukaan
+     sungai, mengukur jarak ke permukaan air.
+
+  2. ESP32 membaca jarak, menghitung:
+     ketinggian_air = tinggi_pemasangan - jarak_terukur
+
+  3. ESP32 mengirim payload JSON ke endpoint Laravel:
+     {
+       "device_id": "sensor-sungai-01",
+       "ketinggian_cm": 45.2,
+       "battery_voltage": 3.7,
+       "rssi": -65,
+       "timestamp": "2026-07-27T10:00:00+07:00"
+     }
+
+  4. Laravel memvalidasi dan menyimpan data, membandingkan dengan ambang:
+     - Normal  : < 50 cm    (Hijau)
+     - Siaga   : 50-100 cm  (Kuning)
+     - Awas    : 100-150 cm (Oranye)
+     - Bahaya  : > 150 cm   (Merah)
+     (Nilai disesuaikan kondisi sungai riil, configurable per sensor)
+
+  5. Jika status berubah naik:
+     - Laravel dispatch job ke queue
+     - Job mengirim notifikasi ke semua warga via:
+       a) In-app notification (database)
+       b) Web Push (VAPID)
+       c) Telegram Bot (grup warga)
+     - Debounce: 15 menit per status level
+
+  6. Data tersimpan untuk grafik historis (Chart.js).
+
+  7. Laravel Reverb broadcast event ke dashboard untuk update real-time.
+
+
+3.4 ALUR STREAMING CCTV
+--------------------------------------------------------------------------------
+
+  1. Kamera CCTV existing mengeluarkan stream RTSP
+     (contoh URL: rtsp://192.168.1.100:554/stream1)
+
+  2. MediaMTX (self-hosted) menerima stream RTSP dan mengkonversi ke HLS
+
+  3. Laravel menyimpan mapping: cctv_id -> MediaMTX HLS URL
+
+  4. Browser warga request ke Laravel API: GET /api/cctv/{id}/stream
+     - Laravel memvalidasi auth & role
+     - Mengembalikan HLS URL yang aman (signed URL / token-based)
+
+  5. Frontend memutar stream menggunakan hls.js di tag <video>
+
+  6. Health check cron (tiap 5 menit):
+     - Laravel cek status setiap CCTV di MediaMTX
+     - Update status online/offline di database
+     - Kirim notifikasi ke admin jika CCTV offline
+
+
+3.5 CONTOH ENDPOINT API (LARAVEL 13)
+--------------------------------------------------------------------------------
+
+AUTHENTICATION:
+  POST   /api/auth/register           Registrasi warga baru
+  POST   /api/auth/login              Login, return Sanctum token
+  POST   /api/auth/logout             Logout, revoke token
+  POST   /api/auth/forgot-password    Request reset password
+  POST   /api/auth/reset-password     Eksekusi reset password
+
+USER MANAGEMENT (Admin):
+  GET    /api/users                   Daftar user (paginated, filterable)
+  GET    /api/users/{id}              Detail user
+  PUT    /api/users/{id}              Update user
+  PATCH  /api/users/{id}/verify       Approve/reject user
+  DELETE /api/users/{id}              Soft delete user
+
+PROFIL:
+  GET    /api/profile                 Get profil sendiri
+  PUT    /api/profile                 Update profil sendiri
+  POST   /api/profile/photo           Upload foto profil
+
+CCTV:
+  GET    /api/cctv                    Daftar CCTV & status
+  GET    /api/cctv/{id}               Detail CCTV
+  POST   /api/cctv                    Tambah CCTV (Admin)
+  PUT    /api/cctv/{id}               Edit CCTV (Admin)
+  DELETE /api/cctv/{id}               Hapus CCTV (Admin)
+  GET    /api/cctv/{id}/stream        Get stream URL (auth required)
+
+SENSOR SUNGAI:
+  POST   /api/sensors/river/data      Menerima data dari ESP32
+  GET    /api/river-sensors           Daftar sensor
+  GET    /api/river-sensors/{id}      Detail sensor
+  POST   /api/river-sensors           Tambah sensor (Admin)
+  PUT    /api/river-sensors/{id}      Edit sensor / threshold (Admin)
+  DELETE /api/river-sensors/{id}      Hapus sensor (Admin)
+  GET    /api/river-sensors/{id}/readings     Histori readings
+  GET    /api/river-sensors/{id}/stats        Statistik
+
+KERJA BAKTI:
+  GET    /api/work-schedules          Daftar jadwal (paginated)
+  GET    /api/work-schedules/{id}     Detail jadwal
+  POST   /api/work-schedules          Buat jadwal (Admin)
+  PUT    /api/work-schedules/{id}     Edit jadwal (Admin)
+  DELETE /api/work-schedules/{id}     Hapus jadwal (Admin)
+  POST   /api/work-schedules/{id}/rsvp        RSVP kehadiran
+  GET    /api/work-schedules/{id}/attendees   Daftar peserta
+
+PETA:
+  GET    /api/map/markers             Semua marker untuk peta
+  POST   /api/map/markers             Tambah marker (Admin)
+  PUT    /api/map/markers/{id}        Edit marker (Admin)
+  DELETE /api/map/markers/{id}        Hapus marker (Admin)
+
+PENGUMUMAN:
+  GET    /api/announcements           Daftar pengumuman
+  GET    /api/announcements/{id}      Detail pengumuman
+  POST   /api/announcements           Buat pengumuman (Admin)
+  PUT    /api/announcements/{id}      Edit pengumuman (Admin)
+  DELETE /api/announcements/{id}      Hapus pengumuman (Admin)
+
+LAPORAN WARGA:
+  GET    /api/reports                 Daftar laporan (admin: semua, warga: miliknya)
+  GET    /api/reports/{id}            Detail laporan
+  POST   /api/reports                 Buat laporan
+  PATCH  /api/reports/{id}/status     Update status laporan (Admin)
+  POST   /api/reports/{id}/comments   Tambah komentar (Admin)
+
+NOTIFIKASI:
+  GET    /api/notifications           Daftar notifikasi user
+  PATCH  /api/notifications/{id}/read Mark as read
+  PATCH  /api/notifications/read-all  Mark all as read
+  GET    /api/notifications/unread-count  Jumlah belum dibaca
+
+DASHBOARD ADMIN:
+  GET    /api/dashboard/summary       Ringkasan statistik
+  GET    /api/dashboard/activity-log  Log aktivitas (paginated)
+
+
+================================================================================
+              BAB IV — DESAIN DATABASE (DETAIL)
+================================================================================
+
+4.1 ENTITY RELATIONSHIP DIAGRAM (ERD) — DESKRIPSI TEKSTUAL
+--------------------------------------------------------------------------------
+
+Entitas dan relasinya:
+
+  users (1) ---- (N) notifications
+  users (1) ---- (N) schedule_attendances
+  users (1) ---- (N) reports
+  users (1) ---- (N) report_comments
+  users (1) ---- (N) activity_logs
+  users (1) ---- (N) cctv_access_logs
+
+  cctv_devices (1) ---- (N) cctv_access_logs
+
+  river_sensors (1) ---- (N) river_readings
+
+  work_schedules (1) ---- (N) schedule_attendances
+  work_schedules (N) ---- (1) users [created_by]
+
+  announcements (N) ---- (1) users [created_by]
+
+  reports (1) ---- (N) report_comments
+  reports (1) ---- (N) report_photos
+
+  map_markers (N) ---- (1) users [created_by]
+
+
+4.2 SKEMA DATABASE LENGKAP
+--------------------------------------------------------------------------------
+
+Catatan konvensi:
+  - PK     = Primary Key
+  - FK     = Foreign Key
+  - UQ     = Unique
+  - NN     = Not Null
+  - IDX    = Indexed
+  - DEF    = Default Value
+  - ENUM() = Tipe enumerasi (disimpan sebagai VARCHAR di MySQL)
+
+--------------------------------------------------------------------------------
+TABEL: users
+--------------------------------------------------------------------------------
+Deskripsi: Menyimpan data semua pengguna (warga, admin, pengurus)
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  name               | VARCHAR(100)              |    | NN |    |
+  email              | VARCHAR(150)              |    | NN | UQ | IDX
+  email_verified_at  | TIMESTAMP                 |    |    |    | NULL jika belum verify
+  password           | VARCHAR(255)              |    | NN |    | bcrypt hash
+  role               | ENUM('super_admin',       |    | NN |    | DEF 'warga'
+                     |   'admin', 'warga')       |    |    |    |
+  status             | ENUM('pending',           |    | NN |    | DEF 'pending'
+                     |   'approved', 'rejected', |    |    |    |
+                     |   'suspended')            |    |    |    |
+  phone              | VARCHAR(20)               |    |    |    | No. HP
+  address            | VARCHAR(255)              |    |    |    | Alamat
+  rt                 | VARCHAR(5)                |    |    |    | Nomor RT
+  rw                 | VARCHAR(5)                |    |    |    | Nomor RW
+  no_kk              | VARCHAR(20)               |    |    |    | No. KK (opsional)
+  avatar_path        | VARCHAR(255)              |    |    |    | Path foto profil
+  telegram_chat_id   | VARCHAR(50)               |    |    |    | Untuk notif TG
+  push_subscription  | JSON                      |    |    |    | Web Push subscription
+  remember_token     | VARCHAR(100)              |    |    |    | Laravel
+  rejected_reason    | TEXT                      |    |    |    | Alasan jika ditolak
+  last_login_at      | TIMESTAMP                 |    |    |    |
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+  deleted_at         | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_users_role_status ON (role, status)
+    - idx_users_rt_rw ON (rt, rw)
+
+--------------------------------------------------------------------------------
+TABEL: personal_access_tokens (Laravel Sanctum - auto-generated)
+--------------------------------------------------------------------------------
+Deskripsi: Token API untuk autentikasi (bawaan Laravel Sanctum)
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  tokenable_type     | VARCHAR(255)              |    | NN |    | Polymorphic
+  tokenable_id       | BIGINT UNSIGNED           |    | NN |    | FK -> users
+  name               | VARCHAR(255)              |    | NN |    |
+  token              | VARCHAR(64)               |    | NN | UQ | SHA-256
+  abilities          | TEXT                      |    |    |    | JSON
+  last_used_at       | TIMESTAMP                 |    |    |    |
+  expires_at         | TIMESTAMP                 |    |    |    |
+  created_at         | TIMESTAMP                 |    |    |    |
+  updated_at         | TIMESTAMP                 |    |    |    |
+
+--------------------------------------------------------------------------------
+TABEL: cctv_devices
+--------------------------------------------------------------------------------
+Deskripsi: Data perangkat CCTV yang terpasang di lingkungan
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  name               | VARCHAR(100)              |    | NN |    | Nama/label CCTV
+  slug               | VARCHAR(100)              |    | NN | UQ | URL-friendly
+  rtsp_url           | VARCHAR(500)              |    | NN |    | URL stream RTSP
+  hls_url            | VARCHAR(500)              |    |    |    | URL HLS (generated)
+  description        | TEXT                      |    |    |    | Deskripsi area/lokasi
+  latitude           | DECIMAL(10, 8)            |    | NN |    | Koordinat
+  longitude          | DECIMAL(11, 8)            |    | NN |    | Koordinat
+  is_active          | BOOLEAN                   |    | NN |    | DEF true
+  is_online          | BOOLEAN                   |    | NN |    | DEF false (health check)
+  last_online_at     | TIMESTAMP                 |    |    |    | Terakhir online
+  created_by         | BIGINT UNSIGNED           | FK |    |    | FK->users
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+  deleted_at         | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_cctv_active_online ON (is_active, is_online)
+
+--------------------------------------------------------------------------------
+TABEL: cctv_access_logs
+--------------------------------------------------------------------------------
+Deskripsi: Log setiap akses warga ke stream CCTV (untuk akuntabilitas)
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  user_id            | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  cctv_id            | BIGINT UNSIGNED           | FK | NN |    | FK -> cctv
+  ip_address         | VARCHAR(45)               |    |    |    | IPv4/IPv6
+  user_agent         | VARCHAR(500)              |    |    |    | Browser UA
+  accessed_at        | TIMESTAMP                 |    | NN |    |
+  duration_seconds   | INT UNSIGNED              |    |    |    | Durasi menonton
+
+  INDEX:
+    - idx_cctv_log_user ON (user_id, accessed_at)
+    - idx_cctv_log_cctv ON (cctv_id, accessed_at)
+
+--------------------------------------------------------------------------------
+TABEL: river_sensors
+--------------------------------------------------------------------------------
+Deskripsi: Data perangkat sensor ketinggian sungai
+
+  Kolom                    | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------------|---------------------------|----|----|----|-----------
+  id                       | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  name                     | VARCHAR(100)              |    | NN |    | Nama/label
+  device_id                | VARCHAR(50)               |    | NN | UQ | ID unik ESP32
+  description              | TEXT                      |    |    |    | Deskripsi
+  latitude                 | DECIMAL(10, 8)            |    | NN |    | Koordinat
+  longitude                | DECIMAL(11, 8)            |    | NN |    | Koordinat
+  installation_height_cm   | DECIMAL(6, 2)             |    | NN |    | Tinggi pemasangan (cm)
+  threshold_siaga_cm       | DECIMAL(6, 2)             |    | NN |    | DEF 50.00
+  threshold_awas_cm        | DECIMAL(6, 2)             |    | NN |    | DEF 100.00
+  threshold_bahaya_cm      | DECIMAL(6, 2)             |    | NN |    | DEF 150.00
+  reading_interval_seconds | INT UNSIGNED              |    | NN |    | DEF 30 (detik)
+  is_active                | BOOLEAN                   |    | NN |    | DEF true
+  is_online                | BOOLEAN                   |    | NN |    | DEF false
+  last_reading_at          | TIMESTAMP                 |    |    |    | Timestamp data terakhir
+  current_status           | ENUM('normal', 'siaga',   |    | NN |    | DEF 'normal'
+                           |   'awas', 'bahaya',       |    |    |    |
+                           |   'offline')              |    |    |    |
+  created_by               | BIGINT UNSIGNED           | FK |    |    | FK->users
+  created_at               | TIMESTAMP                 |    | NN |    |
+  updated_at               | TIMESTAMP                 |    | NN |    |
+  deleted_at               | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_sensor_device_id ON (device_id)
+    - idx_sensor_status ON (current_status, is_active)
+
+--------------------------------------------------------------------------------
+TABEL: river_readings
+--------------------------------------------------------------------------------
+Deskripsi: Data ketinggian air dari sensor (time-series)
+           Tabel ini akan menjadi tabel terbesar, perlu optimasi query.
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  sensor_id          | BIGINT UNSIGNED           | FK | NN |    | FK -> river_sensors
+  ketinggian_cm      | DECIMAL(6, 2)             |    | NN |    | Ketinggian air (cm)
+  raw_distance_cm    | DECIMAL(6, 2)             |    |    |    | Jarak raw dari sensor
+  status             | ENUM('normal', 'siaga',   |    | NN |    | Status saat data masuk
+                     |   'awas', 'bahaya')       |    |    |    |
+  battery_voltage    | DECIMAL(4, 2)             |    |    |    | Tegangan baterai ESP
+  rssi               | SMALLINT                  |    |    |    | WiFi signal strength
+  recorded_at        | TIMESTAMP                 |    | NN |    | Waktu pengukuran (ESP)
+  created_at         | TIMESTAMP                 |    | NN |    | Waktu diterima server
+
+  INDEX:
+    - idx_readings_sensor_time ON (sensor_id, recorded_at DESC)
+      -> Query utama: ambil data terbaru per sensor
+    - idx_readings_status ON (status, recorded_at)
+      -> Query: cari kejadian siaga/awas/bahaya
+
+  PARTISI (opsional, untuk performa):
+    PARTITION BY RANGE (UNIX_TIMESTAMP(recorded_at))
+    Partisi per bulan untuk data historis
+
+  RETENSI DATA:
+    Scheduled job hapus data > 12 bulan (atau archive ke tabel terpisah)
+
+--------------------------------------------------------------------------------
+TABEL: work_schedules
+--------------------------------------------------------------------------------
+Deskripsi: Jadwal kegiatan kerja bakti / gotong royong
+
+  Kolom                    | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------------|---------------------------|----|----|----|-----------
+  id                       | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  title                    | VARCHAR(200)              |    | NN |    | Judul
+  slug                     | VARCHAR(200)              |    | NN | UQ |
+  description              | TEXT                      |    |    |    | Deskripsi lengkap
+  category                 | ENUM('pembersihan',       |    | NN |    | Jenis kegiatan
+                           |   'perbaikan',            |    |    |    |
+                           |   'tanam_pohon',          |    |    |    |
+                           |   'pengecatan',           |    |    |    |
+                           |   'lainnya')              |    |    |    |
+  location_text            | VARCHAR(255)              |    | NN |    | Lokasi teks
+  location_lat             | DECIMAL(10, 8)            |    |    |    | Koordinat
+  location_lng             | DECIMAL(11, 8)            |    |    |    | Koordinat
+  scheduled_date           | DATE                      |    | NN |    | Tanggal
+  start_time               | TIME                      |    | NN |    | Jam mulai
+  estimated_duration_mins  | INT UNSIGNED              |    |    |    | Durasi (menit)
+  person_in_charge         | VARCHAR(100)              |    |    |    | Penanggung jawab
+  status                   | ENUM('draft', 'published',|    | NN |    | DEF 'draft'
+                           |   'cancelled','completed')|    |    |    |
+  max_participants         | INT UNSIGNED              |    |    |    | Maks peserta (NULL=unlimited)
+  notes_post_event         | TEXT                      |    |    |    | Catatan pasca acara
+  created_by               | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  created_at               | TIMESTAMP                 |    | NN |    |
+  updated_at               | TIMESTAMP                 |    | NN |    |
+  deleted_at               | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_schedule_date ON (scheduled_date, status)
+    - idx_schedule_status ON (status)
+
+--------------------------------------------------------------------------------
+TABEL: schedule_attendances
+--------------------------------------------------------------------------------
+Deskripsi: RSVP kehadiran warga pada kerja bakti
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  schedule_id        | BIGINT UNSIGNED           | FK | NN |    | FK -> work_schedules
+  user_id            | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  rsvp_status        | ENUM('hadir',             |    | NN |    |
+                     |   'tidak_hadir',          |    |    |    |
+                     |   'belum_pasti')           |    |    |    |
+  attended           | BOOLEAN                   |    |    |    | NULL = belum di-checkin
+  notes              | VARCHAR(255)              |    |    |    | Catatan
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+
+  UNIQUE CONSTRAINT:
+    - uq_schedule_user ON (schedule_id, user_id)
+      -> Satu user hanya bisa RSVP sekali per kegiatan
+
+--------------------------------------------------------------------------------
+TABEL: schedule_photos
+--------------------------------------------------------------------------------
+Deskripsi: Foto dokumentasi kerja bakti (sebelum/sesudah)
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  schedule_id        | BIGINT UNSIGNED           | FK | NN |    | FK -> work_schedules
+  file_path          | VARCHAR(500)              |    | NN |    | Path file
+  file_name          | VARCHAR(255)              |    | NN |    | Nama asli
+  file_size          | INT UNSIGNED              |    | NN |    | Bytes
+  caption            | VARCHAR(255)              |    |    |    |
+  type               | ENUM('pre_event',         |    | NN |    | DEF 'post_event'
+                     |   'post_event','document')|    |    |    |
+  uploaded_by        | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  created_at         | TIMESTAMP                 |    | NN |    |
+
+--------------------------------------------------------------------------------
+TABEL: announcements
+--------------------------------------------------------------------------------
+Deskripsi: Pengumuman dari admin/pengurus ke warga
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  title              | VARCHAR(200)              |    | NN |    | Judul
+  slug               | VARCHAR(200)              |    | NN | UQ |
+  content            | TEXT                      |    | NN |    | Isi (HTML atau plain)
+  category           | ENUM('info', 'darurat',   |    | NN |    | DEF 'info'
+                     |   'kegiatan', 'lainnya')  |    |    |    |
+  priority           | ENUM('normal','penting',  |    | NN |    | DEF 'normal'
+                     |   'darurat')              |    |    |    |
+  attachment_path    | VARCHAR(500)              |    |    |    | Lampiran
+  is_pinned          | BOOLEAN                   |    | NN |    | DEF false
+  published_at       | TIMESTAMP                 |    |    |    | NULL=draft
+  created_by         | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+  deleted_at         | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_announcement_priority ON (priority, published_at DESC)
+    - idx_announcement_category ON (category)
+
+--------------------------------------------------------------------------------
+TABEL: announcement_reads
+--------------------------------------------------------------------------------
+Deskripsi: Tracking apakah user sudah membaca pengumuman
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  announcement_id    | BIGINT UNSIGNED           | FK | NN |    | FK -> announcements
+  user_id            | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  read_at            | TIMESTAMP                 |    | NN |    |
+
+  UNIQUE CONSTRAINT:
+    - uq_announcement_user ON (announcement_id, user_id)
+
+--------------------------------------------------------------------------------
+TABEL: reports
+--------------------------------------------------------------------------------
+Deskripsi: Laporan/aduan dari warga tentang kondisi lingkungan
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  report_number      | VARCHAR(20)               |    | NN | UQ | Auto-gen (RPT-202607-0001)
+  title              | VARCHAR(200)              |    | NN |    | Judul
+  description        | TEXT                      |    | NN |    | Deskripsi
+  category           | ENUM('kerusakan',         |    | NN |    |
+                     |   'kebersihan',           |    |    |    |
+                     |   'keamanan',             |    |    |    |
+                     |   'lingkungan',           |    |    |    |
+                     |   'lainnya')              |    |    |    |
+  status             | ENUM('submitted',         |    | NN |    | DEF 'submitted'
+                     |   'in_progress',          |    |    |    |
+                     |   'resolved',             |    |    |    |
+                     |   'rejected')             |    |    |    |
+  location_text      | VARCHAR(255)              |    |    |    | Lokasi teks
+  location_lat       | DECIMAL(10, 8)            |    |    |    | Koordinat
+  location_lng       | DECIMAL(11, 8)            |    |    |    | Koordinat
+  reported_by        | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  resolved_at        | TIMESTAMP                 |    |    |    | Waktu selesai
+  resolved_by        | BIGINT UNSIGNED           | FK |    |    | FK -> users
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+
+  INDEX:
+    - idx_report_status ON (status, created_at DESC)
+    - idx_report_user ON (reported_by)
+    - idx_report_category ON (category)
+
+--------------------------------------------------------------------------------
+TABEL: report_photos
+--------------------------------------------------------------------------------
+Deskripsi: Foto lampiran laporan warga
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  report_id          | BIGINT UNSIGNED           | FK | NN |    | FK -> reports
+  file_path          | VARCHAR(500)              |    | NN |    | Path file
+  file_name          | VARCHAR(255)              |    | NN |    | Nama asli
+  file_size          | INT UNSIGNED              |    | NN |    | Bytes
+  created_at         | TIMESTAMP                 |    | NN |    |
+
+--------------------------------------------------------------------------------
+TABEL: report_comments
+--------------------------------------------------------------------------------
+Deskripsi: Komentar/tindak lanjut admin pada laporan warga
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  report_id          | BIGINT UNSIGNED           | FK | NN |    | FK -> reports
+  user_id            | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  comment            | TEXT                      |    | NN |    | Isi komentar
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+
+  INDEX:
+    - idx_comment_report ON (report_id, created_at)
+
+--------------------------------------------------------------------------------
+TABEL: map_markers
+--------------------------------------------------------------------------------
+Deskripsi: Marker/titik lokasi untuk peta digital interaktif
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  name               | VARCHAR(100)              |    | NN |    | Nama tempat
+  type               | ENUM('cctv', 'sensor',    |    | NN |    | Jenis marker
+                     |   'pos_ronda', 'masjid',  |    |    |    |
+                     |   'fasilitas_umum',       |    |    |    |
+                     |   'lainnya')              |    |    |    |
+  description        | TEXT                      |    |    |    | Deskripsi
+  latitude           | DECIMAL(10, 8)            |    | NN |    | Koordinat
+  longitude          | DECIMAL(11, 8)            |    | NN |    | Koordinat
+  icon               | VARCHAR(50)               |    |    |    | Custom icon
+  color              | VARCHAR(7)                |    |    |    | Hex color
+  photo_path         | VARCHAR(500)              |    |    |    | Foto tempat
+  reference_id       | BIGINT UNSIGNED           |    |    |    | ID referensi (cctv/sensor)
+  reference_type     | VARCHAR(50)               |    |    |    | Tipe ref (polymorphic)
+  is_visible         | BOOLEAN                   |    | NN |    | DEF true
+  created_by         | BIGINT UNSIGNED           | FK | NN |    | FK -> users
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+  deleted_at         | TIMESTAMP                 |    |    |    | Soft delete
+
+  INDEX:
+    - idx_marker_type ON (type, is_visible)
+    - idx_marker_ref ON (reference_type, reference_id)
+
+--------------------------------------------------------------------------------
+TABEL: notifications (Laravel Notification System)
+--------------------------------------------------------------------------------
+Deskripsi: Notifikasi in-app untuk user
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | CHAR(36)                  | PK | NN |    | UUID
+  type               | VARCHAR(255)              |    | NN |    | Notification class name
+  notifiable_type    | VARCHAR(255)              |    | NN |    | 'App\Models\User'
+  notifiable_id      | BIGINT UNSIGNED           |    | NN |    | FK -> users
+  data               | JSON                      |    | NN |    | Payload (judul, pesan, url, icon)
+  read_at            | TIMESTAMP                 |    |    |    | NULL=belum dibaca
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+
+  INDEX:
+    - idx_notif_user_read ON (notifiable_id, read_at)
+
+  CATATAN: Tabel ini menggunakan format bawaan Laravel Notification system.
+
+--------------------------------------------------------------------------------
+TABEL: activity_logs
+--------------------------------------------------------------------------------
+Deskripsi: Audit trail semua aktivitas penting dalam sistem
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  user_id            | BIGINT UNSIGNED           | FK |    |    | FK -> users (NULL=system)
+  action             | VARCHAR(50)               |    | NN |    | create/update/delete/login
+  model_type         | VARCHAR(100)              |    |    |    | Nama model
+  model_id           | BIGINT UNSIGNED           |    |    |    | ID model
+  description        | VARCHAR(500)              |    | NN |    | Deskripsi aktivitas
+  old_values         | JSON                      |    |    |    | Nilai lama (untuk edit)
+  new_values         | JSON                      |    |    |    | Nilai baru
+  ip_address         | VARCHAR(45)               |    |    |    |
+  user_agent         | VARCHAR(500)              |    |    |    |
+  created_at         | TIMESTAMP                 |    | NN |    |
+
+  INDEX:
+    - idx_activity_user ON (user_id, created_at DESC)
+    - idx_activity_model ON (model_type, model_id)
+    - idx_activity_action ON (action, created_at DESC)
+
+--------------------------------------------------------------------------------
+TABEL: settings
+--------------------------------------------------------------------------------
+Deskripsi: Konfigurasi sistem yang dapat diubah dari dashboard
+
+  Kolom              | Tipe Data                 | PK | NN | UQ | Keterangan
+  -------------------|---------------------------|----|----|----|-----------
+  id                 | BIGINT UNSIGNED AUTO_INCR | PK | NN |    |
+  key                | VARCHAR(100)              |    | NN | UQ | Nama setting
+  value              | TEXT                      |    |    |    | Nilai
+  type               | ENUM('string', 'integer', |    | NN |    | Tipe data
+                     |   'boolean', 'json')      |    |    |    |
+  group              | VARCHAR(50)               |    | NN |    | Grup setting
+  description        | VARCHAR(255)              |    |    |    |
+  updated_by         | BIGINT UNSIGNED           | FK |    |    | FK -> users
+  created_at         | TIMESTAMP                 |    | NN |    |
+  updated_at         | TIMESTAMP                 |    | NN |    |
+
+  CONTOH DATA:
+    key='notification.debounce_minutes', value='15', type='integer'
+    key='sensor.data_retention_months', value='12', type='integer'
+    key='cctv.health_check_interval_minutes', value='5', type='integer'
+    key='general.app_name', value='SiMonLing', type='string'
+    key='general.rt_rw', value='RT 05 / RW 12', type='string'
+    key='telegram.bot_token', value='xxxx', type='string'
+    key='telegram.group_chat_id', value='-100xxxx', type='string'
+
+--------------------------------------------------------------------------------
+TABEL-TABEL BAWAAN LARAVEL (skema standar, tidak didefinisikan ulang):
+--------------------------------------------------------------------------------
+  - failed_jobs
+  - jobs
+  - job_batches
+  - cache (opsional)
+  - sessions (opsional)
+  - password_reset_tokens
+
+
+4.3 JUMLAH TABEL TOTAL
+--------------------------------------------------------------------------------
+
+  Tabel custom (bisnis)         : 15 tabel
+  Tabel bawaan Laravel          :  6 tabel (migrations, personal_access_tokens,
+                                            password_reset_tokens, failed_jobs,
+                                            jobs, job_batches)
+  Tabel opsional Laravel        :  2 tabel (cache, sessions)
+                                  --------
+  TOTAL                         : ~23 tabel
+
+
+4.4 STRATEGI MIGRASI DATABASE
+--------------------------------------------------------------------------------
+
+Urutan migrasi Laravel (sesuai dependency):
+
+  001_create_users_table
+  002_create_personal_access_tokens_table
+  003_create_password_reset_tokens_table
+  004_create_sessions_table
+  005_create_cache_table
+  006_create_jobs_table
+  007_create_failed_jobs_table
+  008_create_job_batches_table
+  009_create_cctv_devices_table
+  010_create_cctv_access_logs_table
+  011_create_river_sensors_table
+  012_create_river_readings_table
+  013_create_work_schedules_table
+  014_create_schedule_attendances_table
+  015_create_schedule_photos_table
+  016_create_announcements_table
+  017_create_announcement_reads_table
+  018_create_reports_table
+  019_create_report_photos_table
+  020_create_report_comments_table
+  021_create_map_markers_table
+  022_create_notifications_table
+  023_create_activity_logs_table
+  024_create_settings_table
+  025_seed_default_settings
+
+
+================================================================================
+              BAB V — DESAIN UI/UX (DETAIL)
+================================================================================
+
+5.1 PRINSIP DESAIN
+--------------------------------------------------------------------------------
+
+  a) Mobile-First: Layout dirancang untuk mobile (360px) terlebih dahulu,
+     kemudian diperluas ke tablet (768px) dan desktop (1280px+).
+
+  b) Simplicity: Mengingat mayoritas pengguna adalah warga dengan kemampuan
+     teknologi beragam, antarmuka harus sederhana dan intuitif.
+
+  c) Visual Hierarchy: Informasi darurat (banjir, keamanan) harus paling
+     menonjol secara visual (warna merah, ukuran besar, posisi atas).
+
+  d) Feedback: Setiap aksi user harus mendapat respon visual
+     (loading spinner, toast notification, skeleton loading).
+
+  e) Accessibility: Contrast ratio minimal 4.5:1, font size minimal 14px,
+     touch target minimal 44x44px untuk mobile.
+
+  f) Konsistensi: Spacing, border-radius, shadow, dan palet warna
+     konsisten di seluruh halaman.
+
+
+5.2 DESIGN SYSTEM / TOKENS
+--------------------------------------------------------------------------------
+
+WARNA (COLOR PALETTE):
+  Primary       : #1E40AF (Biru tua)   - Navigasi, tombol utama
+  Primary Light : #3B82F6 (Biru)       - Hover, link
+  Primary Dark  : #1E3A8A (Biru gelap) - Header, footer
+  Secondary     : #059669 (Hijau)      - Status aman, sukses
+  Accent        : #F59E0B (Kuning)     - Warning, perhatian
+  Danger        : #DC2626 (Merah)      - Error, bahaya, darurat
+  Danger Light  : #FEE2E2 (Merah muda)- Background alert bahaya
+
+  Neutral 50    : #F9FAFB - Background halaman
+  Neutral 100   : #F3F4F6 - Background card
+  Neutral 200   : #E5E7EB - Border
+  Neutral 500   : #6B7280 - Teks sekunder
+  Neutral 700   : #374151 - Teks body
+  Neutral 900   : #111827 - Teks heading
+
+  Status Colors:
+    Normal  : #10B981 (Hijau)
+    Siaga   : #F59E0B (Kuning)
+    Awas    : #F97316 (Oranye)
+    Bahaya  : #EF4444 (Merah)
+    Offline : #9CA3AF (Abu-abu)
+
+TYPOGRAPHY:
+  Font Family   : 'Inter', sans-serif (Google Fonts, gratis)
+  Heading 1     : 24px / Bold / Neutral-900
+  Heading 2     : 20px / Semibold / Neutral-900
+  Heading 3     : 16px / Semibold / Neutral-900
+  Body          : 14px / Regular / Neutral-700
+  Body Small    : 12px / Regular / Neutral-500
+  Caption       : 11px / Regular / Neutral-500
+
+SPACING:
+  Base unit     : 4px
+  xs            : 4px
+  sm            : 8px
+  md            : 16px
+  lg            : 24px
+  xl            : 32px
+  2xl           : 48px
+
+BORDER RADIUS:
+  Small         : 6px  (tombol, input)
+  Medium        : 8px  (card)
+  Large         : 12px (modal, dropdown)
+  Full          : 9999px (avatar, badge)
+
+SHADOW:
+  sm            : 0 1px 2px rgba(0,0,0,0.05)
+  md            : 0 4px 6px rgba(0,0,0,0.07)
+  lg            : 0 10px 15px rgba(0,0,0,0.1)
+
+BREAKPOINTS:
+  Mobile        : 0 - 767px
+  Tablet        : 768px - 1023px
+  Desktop       : 1024px - 1279px
+  Large Desktop : 1280px+
+
+
+5.3 STRUKTUR NAVIGASI / SITEMAP
+--------------------------------------------------------------------------------
+
+WARGA (setelah login):
+  |
+  +-- Dashboard (Home)
+  |     +-- Widget Status Sungai
+  |     +-- Widget Pengumuman Terbaru
+  |     +-- Widget Jadwal Mendatang
+  |     +-- Widget Quick Links
+  |
+  +-- CCTV
+  |     +-- Grid View (multi-kamera)
+  |     +-- Single View (fullscreen)
+  |
+  +-- Status Sungai
+  |     +-- Detail per sensor
+  |     +-- Grafik historis
+  |
+  +-- Kerja Bakti
+  |     +-- Kalender
+  |     +-- Detail & RSVP
+  |     +-- Dokumentasi (foto pasca-kegiatan)
+  |
+  +-- Peta Lingkungan
+  |     +-- Peta interaktif dengan marker
+  |
+  +-- Pengumuman
+  |     +-- Timeline / List
+  |     +-- Detail pengumuman
+  |
+  +-- Laporan Saya
+  |     +-- Buat laporan baru
+  |     +-- Daftar laporan saya
+  |     +-- Detail laporan
+  |
+  +-- Notifikasi
+  |
+  +-- Profil Saya
+
+
+ADMIN (tambahan dari menu warga):
+  |
+  +-- Dashboard Admin
+  |     +-- Ringkasan statistik
+  |     +-- Quick actions
+  |
+  +-- Manajemen User
+  |     +-- Daftar user
+  |     +-- Verifikasi pendaftar
+  |
+  +-- Manajemen CCTV
+  |     +-- CRUD devices
+  |     +-- Status monitoring
+  |
+  +-- Manajemen Sensor
+  |     +-- CRUD sensors
+  |     +-- Konfigurasi threshold
+  |
+  +-- Manajemen Peta
+  |     +-- CRUD marker
+  |
+  +-- Manajemen Jadwal Kerja Bakti
+  |
+  +-- Manajemen Pengumuman
+  |
+  +-- Laporan Warga (semua)
+  |
+  +-- Log Aktivitas
+  |
+  +-- Pengaturan Sistem
+
+
+5.4 USER FLOW
+--------------------------------------------------------------------------------
+
+USER FLOW 1: Registrasi & Login
+...............................
+
+  [Landing Page] -> [Klik "Daftar"]
+       |
+  [Form Registrasi]
+  - Isi: Nama, Email, No. HP, Alamat, RT/RW, Password
+  - Klik "Daftar"
+       |
+  [Halaman Sukses]
+  - Pesan: "Pendaftaran berhasil! Tunggu verifikasi dari pengurus RT."
+       |
+  [Admin mendapat notifikasi pendaftar baru]
+       |
+  [Admin buka Manajemen User -> Pending]
+  - Review data pendaftar
+  - Klik "Setujui" atau "Tolak" (+ alasan)
+       |
+  [Warga terima email/Telegram: "Akun Anda telah disetujui"]
+       |
+  [Warga login -> Dashboard]
+
+
+USER FLOW 2: Pantau Status Sungai (Warga)
+..........................................
+
+  [Dashboard] -> Status sungai tampil di widget
+  - Jika status NORMAL -> tampilan hijau, aman
+  - Jika status SIAGA/AWAS/BAHAYA -> widget berkedip + warna sesuai
+       |
+  [Klik widget atau menu "Status Sungai"]
+       |
+  [Halaman Detail Sensor]
+  - Gauge indikator ketinggian saat ini
+  - Grafik garis (30 menit / 24 jam / 7 hari / 30 hari)
+  - Tabel histori status berubah
+  - Tombol: Pilih sensor (jika > 1)
+
+
+USER FLOW 3: Notifikasi Darurat Banjir (Otomatis)
+..................................................
+
+  [ESP32 kirim data ketinggian 120 cm] -> [API terima]
+       |
+  [System hitung: 120 cm > threshold Awas (100 cm)]
+       |
+  [Status berubah dari Normal/Siaga ke AWAS]
+       |
+  [Dispatch notification jobs:]
+  - Job 1: Simpan in-app notification -> broadcast via Reverb
+  - Job 2: Kirim Web Push ke semua subscriber
+  - Job 3: Kirim pesan Telegram ke grup warga
+       |
+  [Warga menerima:]
+  - Push notification di browser/HP
+  - Pesan Telegram:
+    "PERINGATAN AWAS: Ketinggian sungai di Sensor Timur mencapai
+     120 cm (AWAS). Harap waspada dan siapkan langkah evakuasi."
+  - Badge merah di icon notifikasi di web
+
+
+USER FLOW 4: RSVP Kerja Bakti (Warga)
+......................................
+
+  [Dashboard] -> Lihat widget "Jadwal Mendatang"
+  - Tampil: "Kerja Bakti Bersih Sungai - Minggu, 3 Agustus 2026"
+       |
+  [Klik jadwal]
+       |
+  [Halaman Detail Kerja Bakti]
+  - Info: Judul, Tanggal, Waktu, Lokasi, PJ, Deskripsi
+  - Jumlah peserta: 23 Hadir | 5 Tidak Hadir | 12 Belum Konfirmasi
+  - Tombol RSVP: [Hadir] [Tidak Hadir] [Belum Pasti]
+       |
+  [Klik "Hadir"]
+       |
+  [Toast: "Terima kasih! Kehadiran Anda tercatat."]
+  [Counter update: 24 Hadir]
+       |
+  [H-1: Notifikasi pengingat:
+   "Besok pagi ada Kerja Bakti Bersih Sungai jam 07:00 di Bantaran
+    Sungai RT 05. Terima kasih atas partisipasinya!"]
+
+
+USER FLOW 5: Buat Laporan (Warga)
+..................................
+
+  [Menu "Laporan Saya"] -> [Klik "Buat Laporan Baru"]
+       |
+  [Form Laporan]
+  - Judul: [text]
+  - Kategori: [dropdown: Kerusakan / Kebersihan / Keamanan / Lainnya]
+  - Deskripsi: [textarea]
+  - Lokasi: [text] atau [pilih di peta mini]
+  - Foto: [upload max 3 foto]
+  - Klik "Kirim Laporan"
+       |
+  [Konfirmasi: "Laporan RPT-202607-0001 berhasil dikirim.
+   Anda akan mendapat notifikasi saat ada tindak lanjut."]
+       |
+  [Admin mendapat notifikasi ada laporan baru]
+       |
+  [Admin buka detail laporan -> ubah status -> tambah komentar]
+       |
+  [Warga mendapat notifikasi: "Laporan Anda sedang ditindaklanjuti"]
+
+
+USER FLOW 6: Admin Mengelola CCTV
+..................................
+
+  [Dashboard Admin] -> [Menu "Manajemen CCTV"]
+       |
+  [Tabel Daftar CCTV]
+  - Kolom: Nama | Lokasi | Status | Last Online | Aksi
+  - Badge: Hijau (Online) / Merah (Offline)
+  - Tombol: [Tambah CCTV] [Refresh Status]
+       |
+  [Klik "Tambah CCTV"]
+       |
+  [Modal/Form Tambah]
+  - Nama: [text]
+  - RTSP URL: [text, contoh: rtsp://192.168.1.100:554/stream1]
+  - Deskripsi: [text]
+  - Lokasi: [klik di peta untuk set koordinat]
+  - Klik "Simpan"
+       |
+  [Sistem test koneksi ke RTSP URL]
+  - Berhasil -> "CCTV berhasil ditambahkan. Status: Online."
+  - Gagal -> "CCTV ditambahkan tapi tidak dapat terkoneksi.
+             Periksa URL dan jaringan."
+
+
+5.5 WIREFRAME DESKRIPTIF (LAYOUT PER HALAMAN)
+--------------------------------------------------------------------------------
+
+Catatan: Wireframe ini mendeskripsikan layout halaman secara tekstual.
+Implementasi visual menggunakan Blade + Tailwind CSS.
+
+=====================================
+HALAMAN: LOGIN
+=====================================
+
+  +--------------------------------------------------------------+
+  |                     [Logo SiMonLing]                          |
+  |              Sistem Monitoring Lingkungan                     |
+  |                    RT 05 / RW 12                              |
+  |                                                              |
+  |  +--------------------------------------------------------+  |
+  |  |  Email                                                  |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  Password                                                |  |
+  |  |  [____________________________] [icon mata]              |  |
+  |  |                                                          |  |
+  |  |  [ ] Ingat saya            [Lupa Password?]              |  |
+  |  |                                                          |  |
+  |  |  [========== MASUK ==========]                           |  |
+  |  |                                                          |  |
+  |  |  Belum punya akun? [Daftar di sini]                     |  |
+  |  +--------------------------------------------------------+  |
+  |                                                              |
+  |  Background: Gradient biru tua -> biru muda                  |
+  |  Card: Putih, rounded, shadow-lg, centered                  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: REGISTRASI
+=====================================
+
+  +--------------------------------------------------------------+
+  |                     [Logo SiMonLing]                          |
+  |                    Pendaftaran Warga                          |
+  |                                                              |
+  |  +--------------------------------------------------------+  |
+  |  |  Nama Lengkap*                                          |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  Email*                                                  |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  No. Handphone*                                          |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  Alamat*                                                 |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  RT*           RW*                                       |  |
+  |  |  [_____]       [_____]                                   |  |
+  |  |                                                          |  |
+  |  |  No. Kartu Keluarga (opsional)                          |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  Password*                                               |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  Konfirmasi Password*                                    |  |
+  |  |  [____________________________]                         |  |
+  |  |                                                          |  |
+  |  |  [========== DAFTAR ==========]                          |  |
+  |  |                                                          |  |
+  |  |  Sudah punya akun? [Masuk di sini]                      |  |
+  |  +--------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: DASHBOARD WARGA (HOME)
+=====================================
+
+Mobile (360px):
+
+  +--------------------------------------------------------------+
+  |  [=]  SiMonLing          [Bell 3]  [Avatar]                  |
+  +--------------------------------------------------------------+
+  |  Selamat pagi, Dina!                         28 Jul 2026     |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +-- STATUS SUNGAI ----------------------------------------+  |
+  |  |  ~ Sensor Timur                                          |  |
+  |  |  ################____  45.2 cm                           |  |
+  |  |  Status: * NORMAL                        30 dtk lalu     |  |
+  |  |                                                          |  |
+  |  |  ~ Sensor Barat                                          |  |
+  |  |  ########################____  82.1 cm                   |  |
+  |  |  Status: * SIAGA                          15 dtk lalu    |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- PENGUMUMAN TERBARU -----------------------------------+  |
+  |  |  [!] DARURAT                                             |  |
+  |  |  Penutupan Jalan Utama untuk Perbaikan                   |  |
+  |  |  27 Jul 2026                               [Baca ->]     |  |
+  |  |                                                          |  |
+  |  |  [i] INFO                                                |  |
+  |  |  Jadwal Pemadaman Listrik Terencana                      |  |
+  |  |  26 Jul 2026                               [Baca ->]     |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- JADWAL MENDATANG -------------------------------------+  |
+  |  |  [Cal] Kerja Bakti Bersih Sungai                         |  |
+  |  |  Minggu, 3 Agustus 2026 | 07:00                         |  |
+  |  |  Bantaran Sungai RT 05                                   |  |
+  |  |  23 Hadir | Anda: Belum RSVP                             |  |
+  |  |                              [RSVP ->]                    |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- QUICK LINKS ------------------------------------------+  |
+  |  |  [CCTV]  [Sungai]  [Peta]  [Laporan]                    |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  +--------------------------------------------------------------+
+  |  [Home]  [CCTV]  [Sungai]  [Jadwal]  [Peta]                 |
+  +--------------------------------------------------------------+
+
+Desktop (1280px+):
+
+  +--------------------------------------------------------------+
+  |  [Logo]  SiMonLing                                           |
+  |  Dashboard | CCTV | Sungai | Jadwal | Peta | Pengumuman     |
+  |                                         [Bell 3] [Dina v]   |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  Selamat pagi, Dina!                     Senin, 28 Jul 2026  |
+  |                                                              |
+  |  +-- STATUS SUNGAI --------+  +-- PENGUMUMAN -------------+  |
+  |  |  Sensor Timur: 45.2 cm  |  |  [!] Penutupan Jalan      |  |
+  |  |  * NORMAL               |  |  [i] Jadwal Listrik       |  |
+  |  |                         |  |  [i] Info Vaksinasi       |  |
+  |  |  Sensor Barat: 82.1 cm  |  |                           |  |
+  |  |  * SIAGA                |  |  [Lihat Semua ->]          |  |
+  |  |  [Lihat Detail ->]      |  +---------------------------+  |
+  |  +-------------------------+                                 |
+  |                                                              |
+  |  +-- JADWAL MENDATANG ------------------------------------+  |
+  |  |  Kerja Bakti Bersih Sungai | Min, 3 Aug | 07:00        |  |
+  |  |  23 Hadir | Anda belum RSVP              [RSVP ->]      |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- PETA MINI -------------------------------------------+  |
+  |  |  [Peta Leaflet interaktif dengan marker]                |  |
+  |  |  Height: 300px                                          |  |
+  |  |  [Buka Peta Penuh ->]                                   |  |
+  |  +----------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: MONITORING CCTV
+=====================================
+
+Mobile (Grid 1 kolom):
+
+  +--------------------------------------------------------------+
+  |  [<-]  CCTV Live            Filter: [Semua v]                |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  |          [VIDEO STREAM / THUMBNAIL]                   |  |  |
+  |  |  |          Aspect Ratio 16:9                            |  |  |
+  |  |  |                                  * LIVE               |  |  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  Jalan Utama RT 05                       * Online        |  |
+  |  |  [Fullscreen]                                            |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  |          [VIDEO STREAM / THUMBNAIL]                   |  |  |
+  |  |  |                                  * LIVE               |  |  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  Gang Masjid RW 12                       * Online        |  |
+  |  |  [Fullscreen]                                            |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  |          [!] OFFLINE - Tidak ada signal               |  |  |
+  |  |  +------------------------------------------------------+  |  |
+  |  |  Pos Ronda Selatan                       * Offline       |  |
+  |  +----------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+Desktop (Grid 2x2):
+
+  +--------------------------------------------------------------+
+  |  CCTV Live                    Grid: [2x2] [3x3] [1x1]       |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +---------------------------+  +---------------------------+  |
+  |  |  [VIDEO STREAM]           |  |  [VIDEO STREAM]           |  |
+  |  |               * LIVE      |  |               * LIVE      |  |
+  |  |  Jalan Utama  Online      |  |  Gang Masjid  Online      |  |
+  |  +---------------------------+  +---------------------------+  |
+  |                                                              |
+  |  +---------------------------+  +---------------------------+  |
+  |  |  [VIDEO STREAM]           |  |                           |  |
+  |  |               * LIVE      |  |  [!] OFFLINE              |  |
+  |  |  Parkir Timur Online      |  |  Pos Ronda   Offline      |  |
+  |  +---------------------------+  +---------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: STATUS SUNGAI (DETAIL)
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [<-]  Status Sungai        Sensor: [Sensor Timur v]         |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +-- KETINGGIAN SAAT INI ----------------------------------+  |
+  |  |                                                          |  |
+  |  |              +----------+                                |  |
+  |  |              |          |                                |  |
+  |  |              |  45.2 cm |  <- Angka besar, bold          |  |
+  |  |              |          |                                |  |
+  |  |              +----------+                                |  |
+  |  |                                                          |  |
+  |  |        Status: * NORMAL                                  |  |
+  |  |        Terakhir update: 10:05:30 WIB                     |  |
+  |  |                                                          |  |
+  |  |   -------------- Threshold ----------------              |  |
+  |  |   Bahaya  : > 150 cm     ### Merah                       |  |
+  |  |   Awas    : > 100 cm     ### Oranye                      |  |
+  |  |   Siaga   : > 50 cm      ### Kuning                      |  |
+  |  |   Normal  : <= 50 cm     ### Hijau                       |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- GRAFIK KETINGGIAN ------------------------------------+  |
+  |  |                                                          |  |
+  |  |  Tab: [30 Menit] [24 Jam] [7 Hari] [30 Hari]            |  |
+  |  |                                                          |  |
+  |  |  150|         ...........                                |  |
+  |  |     |     ....           ....                            |  |
+  |  |  100|  ...                   ....                        |  |
+  |  |     |..                          ...........             |  |
+  |  |   50|-------------------------------------- Siaga        |  |
+  |  |     |                                                    |  |
+  |  |    0+-------------------------------------- Waktu        |  |
+  |  |     08:00   09:00   10:00   11:00   12:00               |  |
+  |  |                                                          |  |
+  |  |  Garis horizontal berwarna di threshold levels           |  |
+  |  |  Area di bawah garis data di-fill transparan             |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- RIWAYAT PERUBAHAN STATUS -----------------------------+  |
+  |  |                                                          |  |
+  |  |  28 Jul 2026 09:45 | Siaga -> Normal  | 65->48 cm       |  |
+  |  |  28 Jul 2026 08:30 | Normal -> Siaga  | 48->65 cm       |  |
+  |  |  27 Jul 2026 14:20 | Awas -> Siaga    | 105->85 cm      |  |
+  |  |  27 Jul 2026 14:00 | Siaga -> Awas    | 85->105 cm      |  |
+  |  |                                                          |  |
+  |  |  [Muat lebih banyak]                                     |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +-- INFO SENSOR ------------------------------------------+  |
+  |  |  Nama       : Sensor Timur                               |  |
+  |  |  Device ID  : sensor-sungai-01                           |  |
+  |  |  Lokasi     : Jembatan RT 05                             |  |
+  |  |  Tinggi Pas.: 200 cm dari dasar                          |  |
+  |  |  Interval   : 30 detik                                   |  |
+  |  |  Baterai    : 3.7V                                       |  |
+  |  |  WiFi       : -65 dBm (Baik)                             |  |
+  |  |  Status     : * Online                                   |  |
+  |  +----------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: KERJA BAKTI - KALENDER
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [<-]  Kerja Bakti           [Kalender] [List]               |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +-- AGUSTUS 2026 -------- [<] [>] -----------------------+  |
+  |  |  Sen  Sel  Rab  Kam  Jum  Sab  Min                      |  |
+  |  |                            1    2                        |  |
+  |  |   3*   4    5    6    7    8    9                        |  |
+  |  |  10   11   12   13   14   15*  16                       |  |
+  |  |  17   18   19   20   21   22   23                       |  |
+  |  |  24   25   26   27   28   29   30                       |  |
+  |  |  31                                                      |  |
+  |  |                                                          |  |
+  |  |  * = Ada kegiatan (dot berwarna di bawah tanggal)        |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  -- Kegiatan 3 Agustus 2026 --------------------------------  |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  [Broom] Kerja Bakti Bersih Sungai                       |  |
+  |  |  [Clock] 07:00 - 10:00 (est. 3 jam)                     |  |
+  |  |  [Pin] Bantaran Sungai RT 05                             |  |
+  |  |  [Person] PJ: Pak Hadi                                   |  |
+  |  |                                                          |  |
+  |  |  23 Hadir | 5 Tidak | 12 Belum                           |  |
+  |  |                                                          |  |
+  |  |  [Hadir v] [Tidak Hadir] [Belum Pasti]                   |  |
+  |  |                                         [Detail ->]       |  |
+  |  +----------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: PETA DIGITAL
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [<-]  Peta Lingkungan                                       |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +-- LAYER CONTROL ------+                                   |
+  |  |  [v] CCTV             |   <- Toggle per jenis marker     |
+  |  |  [v] Sensor Sungai    |                                   |
+  |  |  [v] Pos Ronda        |                                   |
+  |  |  [v] Masjid           |                                   |
+  |  |  [v] Fasilitas Umum   |                                   |
+  |  +------------------------+                                   |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |                                                          |  |
+  |  |    [PETA LEAFLET.JS - OpenStreetMap]                     |  |
+  |  |                                                          |  |
+  |  |    [Cam] <- Marker CCTV (biru)                           |  |
+  |  |         [Wave] <- Marker Sensor (biru muda)              |  |
+  |  |                                                          |  |
+  |  |    [Shield] <- Marker Pos Ronda (hijau)                  |  |
+  |  |              [Mosque] <- Marker Masjid (hijau tua)       |  |
+  |  |                                                          |  |
+  |  |    Saat klik marker CCTV:                                |  |
+  |  |    +-- Popup ---------------------------+                |  |
+  |  |    | [Thumbnail Video Stream]           |                |  |
+  |  |    | Jalan Utama RT 05                  |                |  |
+  |  |    | Status: * Online                   |                |  |
+  |  |    | [Lihat Full Screen ->]             |                |  |
+  |  |    +------------------------------------+                |  |
+  |  |                                                          |  |
+  |  |    Saat klik marker Sensor:                              |  |
+  |  |    +-- Popup ---------------------------+                |  |
+  |  |    | Sensor Timur                       |                |  |
+  |  |    | Ketinggian: 45.2 cm                |                |  |
+  |  |    | Status: * NORMAL                   |                |  |
+  |  |    | [Mini sparkline 24 jam]            |                |  |
+  |  |    | [Lihat Detail ->]                  |                |  |
+  |  |    +------------------------------------+                |  |
+  |  |                                                          |  |
+  |  |  Height: fullscreen - header height                      |  |
+  |  |  Zoom controls: [+] [-]                                 |  |
+  |  |  [Locate Me]                                             |  |
+  |  +----------------------------------------------------------+  |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: PENGUMUMAN
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [<-]  Pengumuman          Filter: [Semua v]                 |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  +-- BANNER DARURAT (jika ada) ----------------------------+  |
+  |  |  [!] PENUTUPAN JALAN UTAMA UNTUK PERBAIKAN              |  |
+  |  |  Jalan utama RT 05 ditutup mulai 28-30 Jul 2026.        |  |
+  |  |  Harap gunakan jalan alternatif.  [Baca Selengkapnya]    |  |
+  |  |  Background: Merah muda, border merah                    |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  [i] Jadwal Pemadaman Listrik Terencana                  |  |
+  |  |  26 Jul 2026 | Kategori: Info | Oleh: Pak Hadi           |  |
+  |  |  PLN akan melakukan pemadaman listrik terencana...        |  |
+  |  |                                        [NEW]              |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  |  [i] Informasi Posyandu Bulan Agustus                    |  |
+  |  |  25 Jul 2026 | Kategori: Kegiatan | Oleh: Bu Sari        |  |
+  |  |  Posyandu balita akan dilaksanakan pada...                |  |
+  |  +----------------------------------------------------------+  |
+  |                                                              |
+  |  [Muat Lebih Banyak]                                         |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: LAPORAN WARGA - FORM
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [<-]  Buat Laporan Baru                                     |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  Judul Laporan*                                              |
+  |  [____________________________________]                      |
+  |                                                              |
+  |  Kategori*                                                   |
+  |  [Pilih Kategori              v]                             |
+  |   - Kerusakan Infrastruktur                                  |
+  |   - Kebersihan Lingkungan                                    |
+  |   - Masalah Keamanan                                         |
+  |   - Lainnya                                                  |
+  |                                                              |
+  |  Deskripsi*                                                  |
+  |  [____________________________________]                      |
+  |  [____________________________________]                      |
+  |  [____________________________________]                      |
+  |                                                              |
+  |  Lokasi                                                      |
+  |  [____________________________________]                      |
+  |  [Pin: Pilih di Peta]  <- buka peta mini, klik untuk set     |
+  |                                                              |
+  |  Foto (max 3 foto, max 2MB per foto)                         |
+  |  +------+  +------+  +------+                               |
+  |  |  +   |  | foto1|  | foto2|                               |
+  |  |Tambah|  |  [x] |  |  [x] |                               |
+  |  +------+  +------+  +------+                               |
+  |                                                              |
+  |  [======== KIRIM LAPORAN ========]                           |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: DASHBOARD ADMIN
+=====================================
+
+  +--------------------------------------------------------------+
+  |  [Logo]  SiMonLing Admin                                     |
+  +--------------------------------------------------------------+
+  | SIDEBAR:          |  KONTEN:                                  |
+  |                   |                                           |
+  | [Chart] Dashboard |  Selamat datang, Admin!                   |
+  | [Users] Manj.User |                                           |
+  | [Cam] Manj.CCTV   |  +------+ +------+ +------+ +------+    |
+  | [Wave] Manj.       |  |  152 | |  3   | | 4/5  | |  2   |   |
+  |    Sensor          |  |Warga | |Pend. | |CCTV  | |Sensor|   |
+  | [Cal] Jadwal       |  |Active| |Verify| |Online| |Normal|   |
+  | [Mega] Pengumuman  |  +------+ +------+ +------+ +------+    |
+  | [Clip] Laporan     |                                          |
+  | [Map] Manj.Peta    |  +-- PERLU TINDAKAN -------------------+ |
+  | [Log] Log Aktv.    |  | [!] 3 pendaftar menunggu verifikasi | |
+  | [Gear] Pengaturan  |  | [!] 2 laporan warga belum ditanggapi| |
+  |                    |  | [!] 1 CCTV offline > 30 menit       | |
+  | [Logout]           |  +-------------------------------------+ |
+  |                    |                                          |
+  |                    |  +-- TREND SUNGAI 7 HARI --------------+ |
+  |                    |  |  [Chart.js line chart]              | |
+  |                    |  |  Sensor Timur + Sensor Barat        | |
+  |                    |  +-------------------------------------+ |
+  |                    |                                          |
+  |                    |  +-- AKTIVITAS TERBARU ----------------+ |
+  |                    |  | Pak Hadi login - 5 menit lalu       | |
+  |                    |  | Dina RSVP hadir - 10 menit lalu     | |
+  |                    |  | Sensor-01 data - 30 detik lalu      | |
+  |                    |  +-------------------------------------+ |
+  +--------------------------------------------------------------+
+
+
+=====================================
+HALAMAN: MANAJEMEN USER (ADMIN)
+=====================================
+
+  +--------------------------------------------------------------+
+  |  Manajemen Pengguna                    [+ Tambah User]       |
+  +--------------------------------------------------------------+
+  |                                                              |
+  |  Filter: Role [Semua v]  Status [Semua v]  [Search nama]    |
+  |                                                              |
+  |  Tab: [Semua (152)] [Pending (3)] [Approved (147)] [Susp (2)]|
+  |                                                              |
+  |  +----------------------------------------------------------+  |
+  |  | # | Nama        | Email          | RT/RW  | Role  | Status  | Aksi |
+  |  +---+-------------+----------------+--------+-------+---------+------+
+  |  | 1 | Dina Sari   | dina@mail.com  | 05/12  | Warga | v App   | [...] |
+  |  | 2 | Budi R.     | budi@mail.com  | 05/12  | Warga | ~ Pen   | [...] |
+  |  | 3 | Siti N.     | siti@mail.com  | 06/12  | Warga | v App   | [...] |
+  |  +---+-------------+----------------+--------+-------+---------+------+
+  |                                                              |
+  |  Showing 1-20 of 152          [< 1 2 3 4 5 ... 8 >]         |
+  |                                                              |
+  |  Klik [...] menampilkan dropdown:                            |
+  |  - Lihat Detail                                              |
+  |  - Edit                                                      |
+  |  - Approve / Reject (jika pending)                           |
+  |  - Suspend / Activate                                        |
+  |  - Reset Password                                            |
+  +--------------------------------------------------------------+
+
+
+5.6 KOMPONEN UI REUSABLE
+--------------------------------------------------------------------------------
+
+KOMPONEN 1: StatusBadge
+  - Props: status (normal/siaga/awas/bahaya/online/offline/pending/approved)
+  - Tampilan: Rounded pill, warna sesuai status, icon dot
+  - Contoh: * NORMAL (hijau), * SIAGA (kuning), * OFFLINE (abu-abu)
+
+KOMPONEN 2: StatCard
+  - Props: title, value, icon, color, trend (optional)
+  - Tampilan: Card dengan icon besar, angka besar, label kecil
+  - Digunakan di dashboard admin & warga
+
+KOMPONEN 3: NotificationToast
+  - Props: type (success/error/warning/info), message, duration
+  - Tampilan: Muncul dari kanan atas, auto-dismiss 5 detik
+  - Animasi: slide-in -> hold -> fade-out
+
+KOMPONEN 4: ConfirmDialog
+  - Props: title, message, confirmText, cancelText, type (danger/normal)
+  - Tampilan: Modal overlay, blur background
+  - Digunakan: sebelum hapus data, reject user
+
+KOMPONEN 5: EmptyState
+  - Props: icon, title, description, actionText, actionUrl
+  - Tampilan: Icon besar, teks di tengah, tombol aksi
+  - Digunakan: saat tidak ada data (belum ada laporan, belum ada CCTV)
+
+KOMPONEN 6: DataTable
+  - Props: columns, data, pagination, searchable, sortable
+  - Tampilan: Tabel responsif (horizontal scroll di mobile)
+  - Fitur: Sort per kolom, search, pagination, row action dropdown
+
+KOMPONEN 7: SensorGauge
+  - Props: value, min, max, thresholds[], unit
+  - Tampilan: Semi-circular gauge dengan zona warna
+  - Animasi: Needle bergerak smooth ke value baru
+
+KOMPONEN 8: MapPopup
+  - Props: type (cctv/sensor/facility), data
+  - Tampilan: Popup Leaflet dengan konten dinamis sesuai tipe
+  - Fitur: Thumbnail, status, mini-chart (sensor), link detail
+
+KOMPONEN 9: AlertBanner
+  - Props: type (danger/warning/info), message, dismissible, link
+  - Tampilan: Full-width banner di top page
+  - Animasi: Slide down, pulse border untuk darurat
+
+
+5.7 RESPONSIVE BREAKPOINTS BEHAVIOR
+--------------------------------------------------------------------------------
+
+MOBILE (< 768px):
+  - Navigation: Bottom tab bar (5 item max)
+  - Sidebar admin: Hidden, toggle via hamburger menu (slide overlay)
+  - Tables: Horizontal scroll atau card-based layout
+  - CCTV grid: 1 kolom
+  - Peta: Full width, layer control collapsible
+  - Grafik: Simplified, horizontal scroll pada label
+
+TABLET (768px - 1023px):
+  - Navigation: Top navbar
+  - Sidebar admin: Collapsible (icon-only mode)
+  - Tables: Normal
+  - CCTV grid: 2 kolom
+  - Dashboard: 2 kolom grid untuk widget
+
+DESKTOP (1024px+):
+  - Navigation: Full top navbar
+  - Sidebar admin: Always visible
+  - CCTV grid: 2x2 atau 3x3 selectable
+  - Dashboard: 3-4 kolom grid untuk stat cards, 2 kolom untuk widget
+
+
+5.8 ANIMASI & MICRO-INTERACTIONS
+--------------------------------------------------------------------------------
+
+  - Page transition: Fade-in 200ms saat navigasi
+  - Card hover: Scale 1.02, shadow meningkat
+  - Button click: Scale 0.98 -> 1.0 (spring feel)
+  - Status change (sensor): Smooth color transition 500ms
+  - Notification badge: Bounce animation saat count bertambah
+  - Gauge needle: CSS transition 800ms ease-out
+  - Chart data update: Smooth line morphing (Chart.js animation)
+  - Loading skeleton: Shimmer effect saat fetch data
+  - Toast notification: Slide-in dari kanan, auto-dismiss
+  - Alert banner darurat: Subtle pulse border animation
+  - RSVP button: Checkmark animation saat berhasil
+  - Sidebar toggle: Slide 300ms ease
+
+
+5.9 STATE MANAGEMENT (FRONTEND)
+--------------------------------------------------------------------------------
+
+  Menggunakan Livewire 3 untuk state management reactive:
+
+  - Dashboard widgets: Polling tiap 30 detik + WebSocket event
+  - Sensor data: WebSocket event dari Laravel Reverb (SensorDataReceived)
+  - CCTV status: Polling tiap 60 detik
+  - Notifications: WebSocket event (NewNotification)
+  - RSVP: Livewire action, optimistic UI update
+  - Form: Livewire wire:model, real-time validation
+
+
+================================================================================
+          BAB VI — KEBUTUHAN HARDWARE (ESP32 + SENSOR ULTRASONIK)
+================================================================================
+
+6.1 KOMPONEN
+--------------------------------------------------------------------------------
+
+  Komponen                          | Fungsi                  | Est. Biaya (IDR)
+  ----------------------------------|-------------------------|-------------------
+  ESP32 DevKit V1                   | Mikrokontroler + WiFi   | 50.000 - 80.000
+  JSN-SR04T (Waterproof Ultrasonic) | Ukur jarak/ketinggian   | 60.000 - 100.000
+  Casing Waterproof (IP65 box)      | Proteksi ESP32          | 30.000 - 50.000
+  Adaptor 5V / Solar Panel kit      | Sumber daya             | Variatif
+  Kabel & konektor                  | Instalasi               | 10.000 - 20.000
+  Bracket mounting (besi/PVC)       | Pemasangan di jembatan  | 20.000 - 50.000
+  ----------------------------------|-------------------------|-------------------
+  TOTAL per titik sensor            |                         | ~170.000-300.000
+
+
+6.2 WIRING DASAR
+--------------------------------------------------------------------------------
+
+  ESP32 Pin         ->    JSN-SR04T Pin
+  ---------              --------------
+  5V (VIN)          ->    VCC
+  GND               ->    GND
+  GPIO 5            ->    Trig
+  GPIO 18           ->    Echo (melalui voltage divider 5V->3.3V)
+
+  Voltage Divider untuk Echo (5V -> 3.3V):
+  Echo pin -> R1 (1k Ohm) -> GPIO 18 -> R2 (2k Ohm) -> GND
+
+
+6.3 FIRMWARE ESP32 (PSEUDOCODE)
+--------------------------------------------------------------------------------
+
+  SETUP:
+    Connect to WiFi (SSID, PASSWORD from config)
+    Set GPIO pins (TRIG=5, ECHO=18)
+    Initialize HTTP client
+
+  LOOP:
+    distances[] = empty
+    REPEAT 5 times:
+      trigger ultrasonic pulse
+      measure echo time
+      calculate distance_cm
+      add to distances[]
+      wait 50ms
+
+    average_distance = median(distances[])  // median lebih robust
+    ketinggian_cm = INSTALLATION_HEIGHT - average_distance
+
+    IF ketinggian_cm < 0: ketinggian_cm = 0  // safety check
+    IF ketinggian_cm > 500: skip (bad reading)
+
+    payload = {
+      "device_id": DEVICE_ID,
+      "ketinggian_cm": ketinggian_cm,
+      "battery_voltage": read_battery_voltage(),
+      "rssi": WiFi.RSSI(),
+      "timestamp": get_ntp_time()
+    }
+
+    response = HTTP_POST(SERVER_URL + "/api/sensors/river/data", payload)
+
+    IF response.status != 200:
+      store_locally(payload)  // retry nanti
+      retry_count++
+      IF retry_count > 5:
+        reconnect_wifi()
+    ELSE:
+      retry_stored_data()  // kirim data yang tertunda
+
+    deep_sleep(INTERVAL_SECONDS)  // hemat daya
+
+
+================================================================================
+             BAB VII — NOTIFIKASI & KEAMANAN
+================================================================================
+
+7.1 STRATEGI NOTIFIKASI (GRATIS)
+--------------------------------------------------------------------------------
+
+  Channel          | Teknologi              | Keterangan
+  -----------------|------------------------|-----------------------------------
+  In-App           | Laravel Notification   | Tersimpan di tabel notifications
+                   | + Reverb WebSocket     | Real-time via WebSocket
+  Web Push         | VAPID (browser native) | Gratis, tanpa server pihak ketiga
+                   |                        | Butuh HTTPS dan Service Worker
+  Telegram         | Telegram Bot API       | Gratis tanpa batas praktis
+                   |                        | Warga join grup/channel
+  Email            | SMTP (Gmail/Mailtrap)  | Gratis tier cukup untuk skala RT
+
+JENIS NOTIFIKASI & CHANNEL:
+
+  Event                        | In-App | Web Push | Telegram | Email
+  -----------------------------|--------|----------|----------|---------
+  Status sungai naik ke Siaga  | Ya     | Ya       | Ya       |
+  Status sungai naik ke Awas   | Ya     | Ya       | Ya       |
+  Status sungai naik ke Bahaya | Ya     | Ya       | Ya       | Ya
+  Status sungai kembali Normal | Ya     |          | Ya       |
+  Jadwal kerja bakti baru      | Ya     | Ya       | Ya       |
+  Pengingat kerja bakti (H-1)  | Ya     | Ya       | Ya       |
+  Pengumuman baru (normal)     | Ya     |          |          |
+  Pengumuman darurat           | Ya     | Ya       | Ya       |
+  Laporan ditindaklanjuti      | Ya     |          |          | Ya
+  User approved/rejected       | Ya     |          |          | Ya
+  CCTV offline (admin only)    | Ya     |          | Ya       |
+  Sensor offline (admin only)  | Ya     |          | Ya       |
+
+
+7.2 KEAMANAN & PRIVASI
+--------------------------------------------------------------------------------
+
+AUTENTIKASI & OTORISASI:
+  - Password: bcrypt hash, minimum 8 karakter
+  - API: Laravel Sanctum token (Bearer token)
+  - Session: Timeout 2 jam idle, regenerate session ID on login
+  - Rate limiting:
+    * Login: 5 attempts per minute per IP
+    * API general: 60 requests per minute per user
+    * Sensor API: 2 requests per second per device_id
+  - CSRF: Laravel CSRF token pada semua form web
+
+PRIVASI CCTV:
+  - Akses hanya untuk user approved
+  - Log akses lengkap (who, when, which camera, duration)
+  - Tidak menyimpan rekaman di cloud
+  - Stream URL menggunakan signed token (expire 1 jam)
+
+DATA PROTECTION:
+  - HTTPS (SSL/TLS) untuk semua traffic
+  - Input validation & sanitization
+  - SQL injection prevention (Eloquent ORM)
+  - XSS prevention (Blade auto-escape)
+  - File upload validation (tipe & ukuran)
+  - Environment variables untuk secrets (tidak hardcode)
+
+AUDIT TRAIL:
+  - Semua aksi CRUD oleh admin di-log
+  - Login/logout di-log
+  - Perubahan threshold sensor di-log
+  - Data log disimpan minimal 6 bulan
+
+
+================================================================================
+         BAB VIII — RENCANA IMPLEMENTASI (MILESTONE)
+================================================================================
+
+  Fase | Deliverable                    | Est. Durasi     | Dependencies
+  -----|--------------------------------|-----------------|------------------
+  1    | Perencanaan & Desain           | 1-2 minggu      | -
+       | - Wireframe detail (Figma)     |                 |
+       | - ERD final                    |                 |
+       | - Arsitektur final             |                 |
+       | - Setup development env        |                 |
+  -----|--------------------------------|-----------------|------------------
+  2    | Setup Backend Laravel 13       | 2 minggu        | Fase 1
+       | - Instalasi & konfigurasi      |                 |
+       | - Database migration           |                 |
+       | - Auth (login/register/verify) |                 |
+       | - User management API          |                 |
+       | - Base layout & design system  |                 |
+  -----|--------------------------------|-----------------|------------------
+  3    | Integrasi Sensor ESP32         | 2 minggu        | Fase 2
+       | - Firmware ESP32               |                 |
+       | - API penerima data sensor     |                 |
+       | - Dashboard grafik real-time   |                 |
+       | - Sistem notifikasi siaga      |                 |
+       | - WebSocket (Reverb) broadcast |                 |
+  -----|--------------------------------|-----------------|------------------
+  4    | Integrasi CCTV                 | 2 minggu        | Fase 2
+       | - Setup MediaMTX               |                 |
+       | - Streaming HLS di dashboard   |                 |
+       | - Multi-view grid              |                 |
+       | - Health check cron            |                 |
+       | - Log akses CCTV               |                 |
+  -----|--------------------------------|-----------------|------------------
+  5    | Modul Kerja Bakti              | 1 minggu        | Fase 2
+       | - CRUD jadwal                  |                 |
+       | - Kalender view                |                 |
+       | - RSVP system                  |                 |
+       | - Notifikasi pengingat         |                 |
+  -----|--------------------------------|-----------------|------------------
+  6    | Modul Peta Digital             | 1 minggu        | Fase 3 & 4
+       | - Integrasi Leaflet + OSM      |                 |
+       | - Marker dinamis               |                 |
+       | - Popup interaktif             |                 |
+       | - Admin marker management      |                 |
+  -----|--------------------------------|-----------------|------------------
+  7    | Modul Pengumuman & Laporan     | 1-2 minggu      | Fase 2
+       | - CRUD pengumuman              |                 |
+       | - Timeline warga               |                 |
+       | - Form laporan + foto          |                 |
+       | - Tindak lanjut admin          |                 |
+  -----|--------------------------------|-----------------|------------------
+  8    | Dashboard Admin & Polish       | 1 minggu        | Fase 3-7
+       | - Dashboard ringkasan          |                 |
+       | - Log aktivitas                |                 |
+       | - Settings management          |                 |
+       | - UI polish & micro-animation  |                 |
+  -----|--------------------------------|-----------------|------------------
+  9    | Testing & UAT                  | 1-2 minggu      | Fase 8
+       | - Unit testing                 |                 |
+       | - Integration testing          |                 |
+       | - UAT dengan warga terbatas    |                 |
+       | - Bug fixing                   |                 |
+  -----|--------------------------------|-----------------|------------------
+  10   | Deployment & Pelatihan         | 1 minggu        | Fase 9
+       | - Deploy ke server produksi    |                 |
+       | - Konfigurasi SSL/HTTPS        |                 |
+       | - Pelatihan pengurus RT/RW     |                 |
+       | - Dokumentasi user manual      |                 |
+  -----|--------------------------------|-----------------|------------------
+  TOTAL|                                | 13-17 minggu    |
+
+
+================================================================================
+              BAB IX — RISIKO & MITIGASI
+================================================================================
+
+  # | Risiko                           | Mitigasi
+  --|----------------------------------|----------------------------------------
+  1 | Koneksi internet tidak stabil    | Buffer lokal di ESP32, retry otomatis,
+    | di lokasi sensor                 | WiFi mesh/extender
+  --|----------------------------------|----------------------------------------
+  2 | Biaya perangkat IoT &            | Mulai 1-2 titik sensor prioritas,
+    | pemeliharaan                     | ajukan dana hibah/bantuan desa
+  --|----------------------------------|----------------------------------------
+  3 | Privasi data CCTV                | Batasi akses, tidak simpan rekaman
+    |                                  | di cloud, log akses, signed URL
+  --|----------------------------------|----------------------------------------
+  4 | Ketergantungan relawan teknis    | Dokumentasi lengkap, pelatihan
+    | untuk maintenance                | pengurus, desain sederhana
+  --|----------------------------------|----------------------------------------
+  5 | Sensor rusak / tidak akurat      | Validasi data di server (range check),
+    |                                  | notifikasi admin jika data anomali,
+    |                                  | kalibrasi berkala
+  --|----------------------------------|----------------------------------------
+  6 | Adopsi rendah oleh warga         | Sosialisasi bertahap, UI sederhana,
+    |                                  | integrasi Telegram (familiar),
+    |                                  | demo langsung saat rapat RT
+  --|----------------------------------|----------------------------------------
+  7 | Server down / crash              | Monitoring uptime, auto-restart,
+    |                                  | backup database harian, graceful
+    |                                  | degradation (tampilkan data terakhir)
+  --|----------------------------------|----------------------------------------
+  8 | Kamera CCTV tidak kompatibel     | Survei perangkat existing dulu,
+    | (RTSP)                           | pilih MediaMTX yang support banyak
+    |                                  | protokol, sediakan adapter/converter
+
+
+================================================================================
+            BAB X — METRIK KEBERHASILAN (SUCCESS METRICS)
+================================================================================
+
+  # | Metrik                                      | Target
+  --|---------------------------------------------|----------------------------
+  1 | Adopsi warga (KK terdaftar)                 | >= 80% dalam 3 bulan pertama
+  --|---------------------------------------------|----------------------------
+  2 | Waktu deteksi status siaga sungai           | <= 5 menit dari kejadian
+  --|---------------------------------------------|----------------------------
+  3 | Partisipasi kerja bakti                     | Meningkat >= 20% dari
+    |                                             | sebelum ada sistem (RSVP)
+  --|---------------------------------------------|----------------------------
+  4 | Keamanan data CCTV                          | 0 insiden kebocoran selama
+    |                                             | periode evaluasi
+  --|---------------------------------------------|----------------------------
+  5 | Uptime sistem                               | >= 99% (diluar gangguan ISP)
+  --|---------------------------------------------|----------------------------
+  6 | Respons laporan warga oleh admin            | <= 24 jam dari laporan masuk
+  --|---------------------------------------------|----------------------------
+  7 | Kepuasan pengguna (survey)                  | >= 4.0 / 5.0
+
+
+================================================================================
+                         LAMPIRAN
+================================================================================
+
+LAMPIRAN A: RINGKASAN SOFTWARE/API GRATIS
+--------------------------------------------------------------------------------
+
+  Kebutuhan                 | Software/API Gratis
+  --------------------------|----------------------------------
+  Peta digital              | Leaflet.js + OpenStreetMap
+  Streaming CCTV            | MediaMTX (open-source) + hls.js
+  Realtime web              | Laravel Reverb
+  Notifikasi chat           | Telegram Bot API
+  Notifikasi browser        | Web Push (VAPID)
+  Broker IoT (opsional)     | Mosquitto MQTT (self-hosted)
+  Grafik data sungai        | Chart.js
+  Database                  | MySQL / MariaDB
+  CSS Framework             | Tailwind CSS
+  Icon                      | Heroicons / Lucide
+  Font                      | Google Fonts (Inter)
+  Backend                   | Laravel 13 (open-source)
+  Auth                      | Laravel Sanctum
+  Queue                     | Laravel Queue (database driver)
+
+
+LAMPIRAN B: DAFTAR TABEL DATABASE
+--------------------------------------------------------------------------------
+
+  01. users
+  02. personal_access_tokens
+  03. password_reset_tokens
+  04. sessions
+  05. cache
+  06. jobs
+  07. failed_jobs
+  08. job_batches
+  09. cctv_devices
+  10. cctv_access_logs
+  11. river_sensors
+  12. river_readings
+  13. work_schedules
+  14. schedule_attendances
+  15. schedule_photos
+  16. announcements
+  17. announcement_reads
+  18. reports
+  19. report_photos
+  20. report_comments
+  21. map_markers
+  22. notifications
+  23. activity_logs
+  24. settings
+
+  Total: 24 tabel
+
+
+LAMPIRAN C: DAFTAR ENDPOINT API
+--------------------------------------------------------------------------------
+
+  Total endpoint: ~45 endpoint
+  Grouped by module:
+    - Auth          : 5 endpoints
+    - Users         : 5 endpoints
+    - Profile       : 3 endpoints
+    - CCTV          : 6 endpoints
+    - River Sensors : 8 endpoints
+    - Work Schedule : 7 endpoints
+    - Map           : 4 endpoints
+    - Announcements : 5 endpoints
+    - Reports       : 5 endpoints
+    - Notifications : 4 endpoints
+    - Dashboard     : 2 endpoints
+
+
+LAMPIRAN D: REFERENSI WARNA STATUS
+--------------------------------------------------------------------------------
+
+  Status Sensor:
+    Normal  -> #10B981 (Hijau)    -> Background: #ECFDF5
+    Siaga   -> #F59E0B (Kuning)   -> Background: #FFFBEB
+    Awas    -> #F97316 (Oranye)   -> Background: #FFF7ED
+    Bahaya  -> #EF4444 (Merah)    -> Background: #FEF2F2
+    Offline -> #9CA3AF (Abu-abu)  -> Background: #F9FAFB
+
+  Status CCTV:
+    Online  -> #10B981 (Hijau)
+    Offline -> #EF4444 (Merah)
+
+  Status User:
+    Pending   -> #F59E0B (Kuning)
+    Approved  -> #10B981 (Hijau)
+    Rejected  -> #EF4444 (Merah)
+    Suspended -> #6B7280 (Abu-abu)
+
+  Status Laporan:
+    Submitted   -> #3B82F6 (Biru)
+    In Progress -> #F59E0B (Kuning)
+    Resolved    -> #10B981 (Hijau)
+    Rejected    -> #EF4444 (Merah)
+
+  Prioritas Pengumuman:
+    Normal  -> #3B82F6 (Biru)
+    Penting -> #F59E0B (Kuning)
+    Darurat -> #EF4444 (Merah)
+
+
+================================================================================
+                      AKHIR DOKUMEN
+================================================================================
+
+Dokumen ini adalah versi detail dari PRD v1.0. Dapat dikembangkan lebih
+lanjut menjadi dokumen teknis terpisah:
+  - Dokumen Spesifikasi Teknis (Technical Specification Document)
+  - Dokumen Desain UI/UX (Figma/Adobe XD mockup)
+  - Dokumen UML (Use Case Diagram, Activity Diagram, Sequence Diagram)
+  - Dokumen DFD (Data Flow Diagram)
+  - User Manual / Panduan Pengguna
+
+Versi: 2.0
+Terakhir diperbarui: 28 Juli 2026

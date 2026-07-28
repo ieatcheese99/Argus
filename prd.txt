@@ -1,0 +1,32 @@
+Aplikasi: Argus
+Tujuan: Memberikan informasi ke warga desa tentang desa dan perawatan keseluruhan desa agar informasi bisa diakses mudah oleh seluruh warga
+Masalah: -Penyebaran informasi yang tidak merata
+         -Informasi tidak cepat didapatkan oleh warga
+         -Kurangnya kesadaran akan pentingnya perawatan fasilitas lingkungan
+         -Sulitnya koordinasi warga
+         -Kurangnya kesadaran akan pentingnya menjaga kebersihan lingkungan
+Solusi:
+         -Menyediakan akses live streaming CCTV yang aman dan terbatas hanya untuk warga/pengurus terverifikasi.
+         -Mempermudah pengelolaan dan publikasi jadwal kegiatan warga.
+         -Menyediakan visualisasi map lingkungan.
+Pengguna: Warga Desa
+Tech Stack: -Laravel 13 (Framework)   
+            -MySQL (Database)
+            -ESP32 (Monitoring Sungai)
+            -Tailwind (Styling/UI)
+            -Leaflet.js + OpenStreetMap, Chart.js 4 (Map)
+Fungsi:-Memantau keamanan melalui CCTV
+       -Memantau ketinggian sungai
+       -Pengelolaan jadwal kegiatan warga
+       -Menampilkan peta digital desa
+Fitur:  -Login
+        -Register
+        -Streaming CCTV
+        -Monitoring Sungai
+        -Pengelolaan Jadwal Kegiatan Warga
+        -Peta Digital Desa
+        -Notifikasi 
+        -Map Lingkungan
+Role:  -Admin
+       -Warga
+       -Pengurus
